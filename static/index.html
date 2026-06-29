@@ -1,0 +1,2760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agnes Video Generator</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  /* ── Base Animations ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .animate-spin { animation: spin 1s linear infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .animate-pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+  @keyframes glow-pulse { 0%,100%{box-shadow:0 0 15px rgba(59,130,246,0.15)} 50%{box-shadow:0 0 25px rgba(59,130,246,0.3)} }
+  @keyframes gradient-shift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+
+  /* ── Glass Card ── */
+  .glass-card {
+    background: rgba(17,24,39,0.6);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.07);
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .glass-card:hover {
+    border-color: rgba(59,130,246,0.2);
+    box-shadow: 0 0 20px rgba(59,130,246,0.06);
+  }
+
+  /* ── Glow Button ── */
+  .glow-btn {
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 4px 15px rgba(37,99,235,0.25), 0 0 30px rgba(37,99,235,0.1);
+    transition: all 0.3s ease;
+  }
+  .glow-btn:hover:not(:disabled) {
+    box-shadow: 0 4px 25px rgba(37,99,235,0.4), 0 0 50px rgba(37,99,235,0.15);
+    transform: translateY(-1px);
+  }
+  .glow-btn::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%; width: 200%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+    animation: shimmer 3s ease-in-out infinite;
+  }
+
+  /* ── Input Glow ── */
+  .glass-input {
+    background: rgba(31,41,55,0.5);
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: all 0.3s ease;
+  }
+  .glass-input:focus {
+    border-color: rgba(59,130,246,0.5);
+    box-shadow: 0 0 12px rgba(59,130,246,0.15);
+    background: rgba(31,41,55,0.7);
+  }
+
+  /* ── Tabs ── */
+  .tab-active {
+    background: linear-gradient(135deg, #2563eb, #0ea5e9, #f59e0b);
+    background-size: 200% 200%;
+    animation: gradient-shift 4s ease infinite;
+    color: white;
+    box-shadow: 0 2px 12px rgba(37,99,235,0.3), 0 0 20px rgba(245,158,11,0.1);
+  }
+  .tab-inactive {
+    background: rgba(31,41,55,0.4);
+    backdrop-filter: blur(8px);
+    color: #9ca3af;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .tab-inactive:hover {
+    background: rgba(55,65,81,0.5);
+    border-color: rgba(255,255,255,0.1);
+    color: #d1d5db;
+  }
+
+  /* ── Progress Bar Glow ── */
+  .progress-glow {
+    box-shadow: 0 0 10px rgba(59,130,246,0.4), 0 0 20px rgba(245,158,11,0.2);
+  }
+
+  /* ── Step Connector ── */
+  .step-line { transition: all 0.5s ease; }
+
+  /* ── Collapse ── */
+  .collapse-header { cursor: pointer; user-select: none; }
+  .collapse-body { overflow: hidden; transition: max-height 0.3s ease; }
+
+  /* ── Misc ── */
+  pre { white-space: pre-wrap; word-break: break-all; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+  /* ── Selection ── */
+  ::selection { background: rgba(59,130,246,0.3); color: white; }
+</style>
+</head>
+<body class="text-gray-100 min-h-screen font-sans" style="background: radial-gradient(ellipse at 50% 0%, rgba(30,64,175,0.12) 0%, transparent 60%), radial-gradient(ellipse at 80% 100%, rgba(245,158,11,0.06) 0%, transparent 50%), #030712;">
+
+<div class="max-w-4xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="text-center mb-10 relative">
+    <div class="absolute right-0 top-0" style="z-index: 10;">
+      <select id="lang-selector" onchange="switchLang(this.value)" class="glass-input rounded-lg px-3 py-1.5 text-sm cursor-pointer text-gray-100">
+        <option value="zh">🇨🇳 中文</option>
+        <option value="en">🇺🇸 English</option>
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="ja">🇯🇵 日本語</option>
+        <option value="ko">🇰🇷 한국어</option>
+        <option value="ms">🇲🇾 Bahasa Melayu</option>
+        <option value="id">🇮🇩 Bahasa Indonesia</option>
+      </select>
+    </div>
+    <h1 class="text-4xl font-bold bg-gradient-to-r from-blue-400 via-cyan-300 to-amber-400 bg-clip-text text-transparent" style="filter: drop-shadow(0 0 20px rgba(59,130,246,0.2)); position: relative; z-index: 0;">
+      Agnes Video Generator
+    </h1>
+    <p class="text-gray-500 mt-2 text-sm tracking-wide" data-i18n="subtitle">AI 视频，一键生成</p>
+  </div>
+
+  <!-- API Key -->
+  <div id="apikey-section" class="glass-card rounded-2xl p-6 mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-semibold text-blue-300" data-i18n="apiKeyTitle">API Key 配置</h2>
+      <span id="apikey-status" class="text-xs px-2 py-1 rounded-full bg-gray-800 text-gray-400" data-i18n="apiKeyNotConfigured">未配置</span>
+    </div>
+    <div class="flex flex-col gap-3">
+      <textarea id="apikey-input" rows="4" data-i18n-placeholder="apiKeyPlaceholder" placeholder="输入 Agnes API Key（每行一个）" class="flex-1 glass-input rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-600 resize-y"></textarea>
+      <div class="flex gap-3">
+        <button id="apikey-save" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-medium transition shadow-lg shadow-blue-600/20" data-i18n="save">保存</button>
+        <button id="apikey-clear" class="px-5 py-2.5 bg-red-600/80 hover:bg-red-500 rounded-lg text-sm font-medium transition hidden" data-i18n="clear">清除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 工作目录 -->
+  <div id="workspace-section" class="glass-card rounded-2xl p-6 mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-semibold text-blue-300" data-i18n="workspaceTitle">工作目录</h2>
+      <span id="workspace-status" class="text-xs px-2 py-1 rounded-full bg-gray-800 text-gray-400" data-i18n="workspaceNone">未设置</span>
+    </div>
+    <div id="workspace-regression-hint" class="hidden mb-3 text-xs text-amber-300 bg-amber-900/30 rounded-lg px-3 py-2" data-i18n="workspaceRegressionHint">当前为回归测试专用空间，由环境变量锁定，无法在界面修改。</div>
+    <!-- 当前激活空间显示 -->
+    <div id="workspace-active-display" class="mb-3 glass-input rounded-lg px-4 py-2.5 hidden">
+      <p class="text-xs text-gray-500 mb-0.5" data-i18n="workspaceCurrentActive">当前激活空间</p>
+      <p id="workspace-active-name" class="text-sm text-green-300 font-medium"></p>
+      <p id="workspace-active-path" class="text-xs text-gray-500 font-mono truncate"></p>
+    </div>
+    <!-- 添加新空间 -->
+    <div class="flex gap-3 mb-4">
+      <input id="workspace-path-input" data-i18n-placeholder="workspacePathPlaceholder" placeholder="/path/to/working_dir" class="flex-1 glass-input rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-600" readonly>
+      <input id="workspace-name-input" data-i18n-placeholder="workspaceNamePlaceholder" placeholder="名称（可选）" class="w-40 glass-input rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-600">
+      <button id="workspace-browse" class="px-4 py-2.5 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-medium transition" data-i18n="workspaceBrowse">浏览…</button>
+      <button id="workspace-add" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-medium transition shadow-lg shadow-blue-600/20" data-i18n="workspaceAdd">添加</button>
+    </div>
+    <!-- 所有空间列表 -->
+    <div class="flex items-center gap-2 mb-2">
+      <h3 class="text-sm font-medium text-gray-400" data-i18n="workspaceListTitle">所有空间</h3>
+      <span class="text-xs text-gray-600" data-i18n="workspaceListHint">点击「激活」切换当前使用的工作目录</span>
+    </div>
+    <div id="workspace-list" class="space-y-2"></div>
+  </div>
+
+  <!-- Main Tabs: 新建任务 / 任务列表 -->
+  <div class="flex gap-2 mb-6">
+    <button onclick="switchMainTab('create')" id="mtab-create" class="mtab-btn px-5 py-2.5 rounded-lg text-sm font-medium tab-active transition" data-i18n="tabCreate">新建任务</button>
+    <button onclick="switchMainTab('list')" id="mtab-list" class="mtab-btn px-5 py-2.5 rounded-lg text-sm font-medium tab-inactive transition" data-i18n="tabList">任务列表</button>
+  </div>
+
+  <!-- ═══════════ Create Panel ═══════════ -->
+  <div id="panel-create">
+
+    <!-- Task Type Tabs -->
+    <div class="flex gap-2 mb-4">
+      <button onclick="switchTaskType('simple')" id="ttype-simple" class="ttype-btn flex-1 px-4 py-3 rounded-xl text-sm font-medium tab-inactive transition text-center">
+        <span class="text-lg">🎬🖼️</span><br><span data-i18n="ttSimple">简易图像视频</span>
+      </button>
+      <button onclick="switchTaskType('creative')" id="ttype-creative" class="ttype-btn flex-1 px-4 py-3 rounded-xl text-sm font-medium tab-active transition text-center">
+        <span class="text-lg">🎥</span><br><span data-i18n="ttCreative">创意长视频</span>
+      </button>
+      <button onclick="switchTaskType('manuscript')" id="ttype-manuscript" class="ttype-btn flex-1 px-4 py-3 rounded-xl text-sm font-medium tab-inactive transition text-center">
+        <span class="text-lg">📝</span><br><span data-i18n="ttManuscript">稿件长视频</span>
+      </button>
+      <button onclick="switchTaskType('anchor')" id="ttype-anchor" class="ttype-btn flex-1 px-4 py-3 rounded-xl text-sm font-medium tab-inactive transition text-center">
+        <span class="text-lg">🎙️</span><br><span data-i18n="ttAnchor">数字人口播</span>
+      </button>
+    </div>
+
+    <!-- ═══════ Tab 1: Simple Image & Video ═══════ -->
+    <div id="form-simple" class="hidden">
+      <!-- Sub-mode selector: Video vs Image -->
+      <div class="glass-card rounded-xl p-3 mb-4 flex items-center gap-3">
+        <label class="text-sm text-gray-400 whitespace-nowrap" data-i18n="subModeLabel">生成类型</label>
+        <select id="simple_sub_mode" onchange="switchSimpleSubMode()" class="flex-1 glass-input rounded-lg px-3 py-2 text-sm text-gray-100">
+          <option value="video" data-i18n="subModeVideo">🎬 视频</option>
+          <option value="image" data-i18n="subModeImage">🖼️ 图像</option>
+        </select>
+      </div>
+
+      <!-- ── Video sub-form ── -->
+      <div id="form-simple-video">
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h2 class="text-lg font-semibold text-blue-300 mb-4" data-i18n="simpleSettings">简单视频设置</h2>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5"><span data-i18n="promptLabel">视频描述</span> (prompt) <span class="text-red-400">*</span></label>
+          <textarea id="s_prompt" rows="3" data-i18n-placeholder="promptPlaceholder" placeholder="描述你想要的视频画面..." class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          <div>
+            <label class="block text-sm text-gray-400 mb-1.5" data-i18n="genMode">生成模式</label>
+            <select id="s_mode" onchange="onSimpleModeChange()" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+              <option value="t2v" data-i18n="modeT2v">文生视频</option>
+              <option value="i2v" data-i18n="modeI2v">图生视频</option>
+              <option value="keyframes" data-i18n="modeKeyframesSimple">关键帧</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-400 mb-1.5" data-i18n="duration">时长</label>
+            <select id="s_duration" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+              <option value="5">5s</option>
+              <option value="10">10s</option>
+              <option value="15">15s</option>
+              <option value="18">18s</option>
+              <option value="20">20s</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-400 mb-1.5" data-i18n="resolution">分辨率</label>
+            <select id="s_resolution" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+              <option value="768x1152" data-i18n="resPortrait">竖屏 9:16</option>
+              <option value="1152x768" data-i18n="resLandscape">横屏 16:9</option>
+              <option value="1024x1024" data-i18n="resSquare">方形 1:1</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Reference Image (i2v / keyframes) -->
+        <div id="s_ref_section" class="hidden mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="refImageSimple">参考图</label>
+          <div class="flex items-center gap-4">
+            <label class="cursor-pointer px-4 py-2.5 glass-input rounded-lg text-sm transition inline-block hover:border-blue-500/30">
+              <span data-i18n="chooseImage">选择参考图</span>
+              <input id="s_ref_image" type="file" accept="image/*" class="hidden" onchange="updateLabel('s_ref_image','s_ref_name')">
+            </label>
+            <span id="s_ref_name" class="text-sm text-gray-500" data-i18n="notSelected">未选择</span>
+          </div>
+        </div>
+
+        <!-- End Frame Image (keyframes only) -->
+        <div id="s_end_section" class="hidden mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="endFrameImage">尾帧图</label>
+          <div class="flex items-center gap-4">
+            <label class="cursor-pointer px-4 py-2.5 glass-input rounded-lg text-sm transition inline-block hover:border-blue-500/30">
+              <span data-i18n="chooseImage">选择参考图</span>
+              <input id="s_end_image" type="file" accept="image/*" class="hidden" onchange="updateLabel('s_end_image','s_end_name')">
+            </label>
+            <span id="s_end_name" class="text-sm text-gray-500" data-i18n="notSelected">未选择</span>
+          </div>
+        </div>
+
+        <!-- Advanced (collapsible) -->
+        <div class="border-t border-white/5 pt-4 mt-4">
+          <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('s_advanced')">
+            <span class="text-sm text-gray-400" data-i18n="advancedSettings">高级设置</span>
+            <span id="s_advanced-arrow" class="text-gray-500 text-xs">▶</span>
+          </div>
+          <div id="s_advanced" class="collapse-body hidden mt-3">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm text-gray-400 mb-1.5">Seed (<span data-i18n="optional">可选</span>)</label>
+                <input id="s_seed" type="number" placeholder="留空随机" data-i18n-placeholder="seedPlaceholder" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+              </div>
+              <div>
+                <label class="block text-sm text-gray-400 mb-1.5">Negative Prompt (<span data-i18n="optional">可选</span>)</label>
+                <input id="s_negative" data-i18n-placeholder="negativePlaceholder" placeholder="排除不希望出现的元素" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+              </div>
+            </div>
+            <div class="mt-4">
+              <label class="block text-sm text-gray-400 mb-1.5"><span data-i18n="systemPrompt">系统提示词</span> (<span data-i18n="optional">可选</span>)</label>
+              <textarea id="s_system" rows="2" data-i18n-placeholder="systemPromptPlaceholder" placeholder="给模型的额外提示指令（如风格、质量要求），不影响生成内容的主体描述" class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-simple" onclick="submitSimple()" class="w-full py-3.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 rounded-xl text-base font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed glow-btn" data-i18n="startGenerate">
+        开始生成视频
+      </button>
+      </div><!-- /form-simple-video -->
+
+      <!-- ── Image sub-form ── -->
+      <div id="form-simple-image" class="hidden">
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h2 class="text-lg font-semibold text-blue-300 mb-4" data-i18n="imageSettings">图片设置</h2>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5"><span data-i18n="imagePrompt">图片描述</span> (prompt) <span class="text-red-400">*</span></label>
+          <textarea id="i_prompt" rows="3" data-i18n-placeholder="imagePromptPlaceholder" placeholder="描述你想要的图片画面..." class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600"></textarea>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="imageSize">图片尺寸</label>
+          <select id="i_size" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+            <option value="1024x1024" data-i18n="resSquare">方形 1:1 (1024x1024)</option>
+            <option value="768x1152" data-i18n="resPortrait">竖屏 9:16 (768x1152)</option>
+            <option value="1152x768" data-i18n="resLandscape">横屏 16:9 (1152x768)</option>
+            <option value="768x1344">竖屏 9:16 HD (768x1344)</option>
+            <option value="1344x768">横屏 16:9 HD (1344x768)</option>
+            <option value="1024x1792">竖屏 9:18 (1024x1792)</option>
+            <option value="1792x1024">横屏 18:9 (1792x1024)</option>
+          </select>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="refImageSimple">参考图</label>
+          <div class="flex items-center gap-4">
+            <label class="cursor-pointer px-4 py-2.5 glass-input rounded-lg text-sm transition inline-block hover:border-blue-500/30">
+              <span data-i18n="chooseImage">选择参考图</span>
+              <input id="i_ref_image" type="file" accept="image/*" class="hidden" onchange="updateLabel('i_ref_image','i_ref_name')">
+            </label>
+            <span id="i_ref_name" class="text-sm text-gray-500" data-i18n="notSelected">未选择</span>
+          </div>
+          <p class="text-xs text-gray-500 mt-1" data-i18n="refImageHint">可选。上传后以该图为基底生成变体；不上传则纯 AI 生成</p>
+        </div>
+
+        <div class="border-t border-white/5 pt-4 mt-4">
+          <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('i_advanced')">
+            <span class="text-sm text-gray-400" data-i18n="advancedSettings">高级设置</span>
+            <span id="i_advanced-arrow" class="text-gray-500 text-xs">▶</span>
+          </div>
+          <div id="i_advanced" class="collapse-body hidden mt-3">
+            <div>
+              <label class="block text-sm text-gray-400 mb-1.5">Negative Prompt (<span data-i18n="optional">可选</span>)</label>
+              <input id="i_negative" data-i18n-placeholder="negativePlaceholder" placeholder="排除不希望出现的元素" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+            </div>
+            <div class="mt-4">
+              <label class="block text-sm text-gray-400 mb-1.5"><span data-i18n="systemPrompt">系统提示词</span> (<span data-i18n="optional">可选</span>)</label>
+              <textarea id="i_system" rows="2" data-i18n-placeholder="systemPromptPlaceholder" placeholder="给模型的额外提示指令（如风格、质量要求），不影响生成内容的主体描述" class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-image" onclick="submitImage()" class="w-full py-3.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 rounded-xl text-base font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed glow-btn" data-i18n="imgGenerate">
+        开始生成图片
+      </button>
+
+      <div id="image-result" class="hidden mt-4 p-4 glass-card rounded-lg">
+        <p class="text-green-400 text-sm font-medium mb-2" data-i18n="imgComplete">图片生成完成!</p>
+        <img id="result-image" class="w-full rounded-lg max-h-96 object-contain">
+      </div>
+      </div><!-- /form-simple-image -->
+    </div>
+
+    <!-- ═══════ Tab 2: Creative Video ═══════ -->
+    <div id="form-creative">
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h2 class="text-lg font-semibold text-blue-300 mb-4" data-i18n="creativeSettings">创意设置</h2>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="taskName">任务名称</label>
+          <input id="c_name" data-i18n-placeholder="taskNamePlaceholder" placeholder="可选，留空自动生成" class="w-full glass-input rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-600">
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5"><span data-i18n="ideaLabel">创意描述</span> (idea) <span class="text-red-400">*</span></label>
+          <textarea id="c_idea" rows="4" data-i18n-placeholder="ideaPlaceholder" placeholder="描述你心中的故事、场景和角色..." class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-sm text-gray-400 mb-1.5" data-i18n="userRequirement">用户要求</label>
+            <input id="c_requirement" value="4个场景，每个场景5秒，电影质感" class="w-full glass-input rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-600">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-400 mb-1.5" data-i18n="visualStyle">视觉风格</label>
+            <input id="c_style" value="电影质感写实风格" class="w-full glass-input rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-600">
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Config -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h2 class="text-lg font-semibold text-blue-300 mb-4" data-i18n="advancedSettings">高级设置</h2>
+
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
+          <div>
+            <label class="block text-sm text-gray-400 mb-1.5" data-i18n="chainingMode">串联模式</label>
+            <select id="c_chaining" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+              <option value="keyframes" data-i18n="modeKeyframes">keyframes (推荐)</option>
+              <option value="ti2vid" data-i18n="modeTi2vid">ti2vid (过渡帧)</option>
+              <option value="none" data-i18n="modeNone">none (独立场景)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-400 mb-1.5" data-i18n="resolution">分辨率</label>
+            <select id="c_resolution" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+              <option value="768x1152" data-i18n="resPortrait">竖屏 9:16</option>
+              <option value="1152x768" data-i18n="resLandscape">横屏 16:9</option>
+              <option value="1024x1024" data-i18n="resSquare">方形 1:1</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Reference Image -->
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="referenceImage">参考图 (可选)</label>
+          <div class="flex items-center gap-4">
+            <label class="cursor-pointer px-4 py-2.5 glass-input rounded-lg text-sm transition inline-block hover:border-blue-500/30">
+              <span data-i18n="chooseImage">选择参考图</span>
+              <input id="c_ref_image" type="file" accept="image/*" class="hidden" onchange="updateLabel('c_ref_image','c_ref_name')">
+            </label>
+            <span id="c_ref_name" class="text-sm text-gray-500" data-i18n="notSelected">未选择</span>
+          </div>
+          <p class="text-xs text-gray-500 mt-2" data-i18n="refDescription">可选。提供后所有场景将以该图为视觉锚点；不提供则自动从故事中生成角色参考图</p>
+        </div>
+
+        <!-- End Frames -->
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-3">
+            <label class="text-sm text-gray-400" data-i18n="customEndFrames">自定义尾帧 (可选)</label>
+            <div class="flex gap-3">
+              <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
+                <input type="checkbox" id="c_use_end_frames" onchange="toggleCEndFrames()" class="rounded bg-gray-800 border-gray-600">
+                <span data-i18n="enableCustomEndFrames">启用自定义尾帧</span>
+              </label>
+              <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
+                <input type="checkbox" id="c_gen_end_from_ref" checked onchange="toggleCEndFrameMode()" class="rounded bg-gray-800 border-gray-600">
+                <span data-i18n="genEndFramesFromRef">基于参考图生成尾帧 (i2i)</span>
+              </label>
+            </div>
+          </div>
+          <div id="c-end-frames-container" class="hidden space-y-2">
+            <p class="text-xs text-gray-500 mb-2" data-i18n="endFrameDesc">每个场景一张尾帧图，按顺序对应。多余场景自动生成尾帧。</p>
+            <div id="c-end-frame-inputs">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="text-xs text-gray-500 w-16" data-i18n="scene_">场景</span>
+                <input type="file" accept="image/*" class="end-frame-file flex-1 text-sm text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-gray-700 file:text-gray-200 hover:file:bg-gray-600">
+              </div>
+            </div>
+            <button onclick="addCEndFrameInput()" class="text-xs text-amber-400 hover:text-blue-300 mt-2" data-i18n="addEndFrame">+ 添加尾帧</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio Config (Creative) — v3.0 audio only -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('c_audio_body')">
+          <h2 class="text-lg font-semibold text-blue-300" data-i18n="audioConfig">音频配置</h2>
+          <span id="c_audio_body-arrow" class="text-gray-500 text-xs">▶</span>
+        </div>
+        <div id="c_audio_body" class="collapse-body hidden mt-4">
+          <div class="flex items-center gap-3 mb-4">
+            <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+              <input type="checkbox" id="c_audio_enabled" checked class="rounded bg-gray-800 border-gray-600">
+              <span data-i18n="enableNarration">启用旁白配音</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="voiceRole">语音角色</label>
+              <select id="c_voice" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+                <option value="zh-CN-XiaoxiaoNeural">Xiaoxiao (温柔女声)</option>
+                <option value="zh-CN-YunyangNeural">Yunyang (沉稳男声)</option>
+                <option value="zh-CN-XiaoyiNeural">Xiaoyi (活泼女声)</option>
+                <option value="zh-CN-YunxiNeural">Yunxi (年轻男声)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="speechRate">语速</label>
+              <select id="c_rate" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+                <option value="-30%">-30% (慢)</option>
+                <option value="-15%">-15%</option>
+                <option value="+0%" selected data-i18n="rateNormal">正常</option>
+                <option value="+15%">+15%</option>
+                <option value="+30%">+30% (快)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtitle Config (Creative) — v3.0 independent -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('c_subtitle_body')">
+          <h2 class="text-lg font-semibold text-blue-300" data-i18n="subtitleConfig">字幕配置</h2>
+          <span id="c_subtitle_body-arrow" class="text-gray-500 text-xs">▶</span>
+        </div>
+        <div id="c_subtitle_body" class="collapse-body hidden mt-4">
+          <div class="flex items-center gap-3 mb-4">
+            <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+              <input type="checkbox" id="c_subtitle_enabled" class="rounded bg-gray-800 border-gray-600">
+              <span data-i18n="enableSubtitle">启用字幕</span>
+            </label>
+          </div>
+          <div class="border-t border-white/5 pt-4">
+            <div class="mb-4">
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="subStyleMode">样式模式</label>
+              <select id="c_sub_style_mode" onchange="toggleSubStyleMode('c')" class="w-full glass-input rounded-lg px-3 py-2 text-sm text-gray-100">
+                <option value="fixed" data-i18n="subStyleFixed">固定样式</option>
+                <option value="llm" data-i18n="subStyleLLM">AI 智能样式</option>
+              </select>
+            </div>
+
+            <!-- Fixed style controls -->
+            <div id="c_sub_fixed_controls">
+              <p class="text-sm text-gray-400 mb-3" data-i18n="subtitleStyle">字幕样式</p>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subFont">字体</label>
+                  <input id="c_sub_font" value="STHeitiMedium.ttc" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subColor">颜色</label>
+                  <input id="c_sub_color" value="white" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subSize">字号</label>
+                  <input id="c_sub_fontsize" type="number" value="48" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subPosition">位置</label>
+                  <select id="c_sub_position" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                    <option value="bottom" data-i18n="posBottom">底部</option>
+                    <option value="top" data-i18n="posTop">顶部</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subStrokeColor">描边色</label>
+                  <input id="c_sub_stroke_color" value="black" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subStrokeWidth">描边宽</label>
+                  <input id="c_sub_stroke_width" type="number" value="2" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subBgColor">背景色</label>
+                  <input id="c_sub_bg_color" value="black@0.5" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+              </div>
+            </div>
+
+            <!-- LLM style controls -->
+            <div id="c_sub_llm_controls" class="hidden">
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="subStyleHints">样式偏好描述</label>
+              <textarea id="c_sub_style_hints" rows="3" class="w-full glass-input rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500" placeholder='强调词用红色大号字，普通叙述白色小字放底部'></textarea>
+              <p class="text-xs text-gray-500 mt-1" data-i18n="subStyleHintsHint">描述你期望的字幕样式变化规律，AI 会据此为每条字幕分配不同位置、颜色和字号</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-creative" onclick="submitCreative()" class="w-full py-3.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 rounded-xl text-base font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed glow-btn" data-i18n="startGenerate">
+        开始生成视频
+      </button>
+    </div>
+
+    <!-- ═══════ Tab 3: Manuscript Video ═══════ -->
+    <div id="form-manuscript" class="hidden">
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h2 class="text-lg font-semibold text-blue-300 mb-4" data-i18n="manuscriptSettings">稿件设置</h2>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="taskName">任务名称</label>
+          <input id="m_name" data-i18n-placeholder="taskNamePlaceholder" placeholder="可选，留空自动生成" class="w-full glass-input rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-600">
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5"><span data-i18n="manuscriptText">稿件正文</span> <span class="text-red-400">*</span></label>
+          <textarea id="m_text" rows="10" data-i18n-placeholder="manuscriptPlaceholder" placeholder="粘贴你的文章、新闻稿、公众号文章等..." class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600 font-mono"></textarea>
+          <p class="text-xs text-gray-500 mt-1"><span data-i18n="charCount">字数</span>: <span id="m_char_count">0</span></p>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="resolution">分辨率</label>
+          <select id="m_resolution" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+            <option value="768x1152" data-i18n="resPortrait">竖屏 9:16</option>
+            <option value="1152x768" data-i18n="resLandscape">横屏 16:9</option>
+            <option value="1024x1024" data-i18n="resSquare">方形 1:1</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Audio Config (Manuscript) — v3.0 audio only -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('m_audio_body')">
+          <h2 class="text-lg font-semibold text-blue-300" data-i18n="audioConfig">音频配置</h2>
+          <span id="m_audio_body-arrow" class="text-gray-500 text-xs">▶</span>
+        </div>
+        <div id="m_audio_body" class="collapse-body hidden mt-4">
+          <div class="flex items-center gap-3 mb-4">
+            <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+              <input type="checkbox" id="m_audio_enabled" checked class="rounded bg-gray-800 border-gray-600">
+              <span data-i18n="enableNarration">启用旁白配音</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="voiceRole">语音角色</label>
+              <select id="m_voice" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+                <option value="zh-CN-XiaoxiaoNeural">Xiaoxiao (温柔女声)</option>
+                <option value="zh-CN-YunyangNeural">Yunyang (沉稳男声)</option>
+                <option value="zh-CN-XiaoyiNeural">Xiaoyi (活泼女声)</option>
+                <option value="zh-CN-YunxiNeural">Yunxi (年轻男声)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="speechRate">语速</label>
+              <select id="m_rate" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+                <option value="-30%">-30% (慢)</option>
+                <option value="-15%">-15%</option>
+                <option value="+0%" selected data-i18n="rateNormal">正常</option>
+                <option value="+15%">+15%</option>
+                <option value="+30%">+30% (快)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtitle Config (Manuscript) — v3.0 independent -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('m_subtitle_body')">
+          <h2 class="text-lg font-semibold text-blue-300" data-i18n="subtitleConfig">字幕配置</h2>
+          <span id="m_subtitle_body-arrow" class="text-gray-500 text-xs">▶</span>
+        </div>
+        <div id="m_subtitle_body" class="collapse-body hidden mt-4">
+          <div class="flex items-center gap-3 mb-4">
+            <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+              <input type="checkbox" id="m_subtitle_enabled" checked class="rounded bg-gray-800 border-gray-600">
+              <span data-i18n="enableSubtitle">启用字幕</span>
+            </label>
+          </div>
+          <div class="border-t border-white/5 pt-4">
+            <div class="mb-4">
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="subStyleMode">样式模式</label>
+              <select id="m_sub_style_mode" onchange="toggleSubStyleMode('m')" class="w-full glass-input rounded-lg px-3 py-2 text-sm text-gray-100">
+                <option value="fixed" data-i18n="subStyleFixed">固定样式</option>
+                <option value="llm" data-i18n="subStyleLLM">AI 智能样式</option>
+              </select>
+            </div>
+
+            <!-- Fixed style controls -->
+            <div id="m_sub_fixed_controls">
+              <p class="text-sm text-gray-400 mb-3" data-i18n="subtitleStyle">字幕样式</p>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subFont">字体</label>
+                  <input id="m_sub_font" value="STHeitiMedium.ttc" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subColor">颜色</label>
+                  <input id="m_sub_color" value="white" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subSize">字号</label>
+                  <input id="m_sub_fontsize" type="number" value="48" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subPosition">位置</label>
+                  <select id="m_sub_position" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                    <option value="bottom" data-i18n="posBottom">底部</option>
+                    <option value="top" data-i18n="posTop">顶部</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subStrokeColor">描边色</label>
+                  <input id="m_sub_stroke_color" value="black" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subStrokeWidth">描边宽</label>
+                  <input id="m_sub_stroke_width" type="number" value="2" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subBgColor">背景色</label>
+                  <input id="m_sub_bg_color" value="black@0.5" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+              </div>
+            </div>
+
+            <!-- LLM style controls -->
+            <div id="m_sub_llm_controls" class="hidden">
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="subStyleHints">样式偏好描述</label>
+              <textarea id="m_sub_style_hints" rows="3" class="w-full glass-input rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500" placeholder='强调词用红色大号字，普通叙述白色小字放底部'></textarea>
+              <p class="text-xs text-gray-500 mt-1" data-i18n="subStyleHintsHint">描述你期望的字幕样式变化规律，AI 会据此为每条字幕分配不同位置、颜色和字号</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-manuscript" onclick="submitManuscript()" class="w-full py-3.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 rounded-xl text-base font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed glow-btn" data-i18n="startGenerate">
+        开始生成视频
+      </button>
+    </div>
+
+    <!-- ═══════ Tab 4: Anchor Video ═══════ -->
+    <div id="form-anchor" class="hidden">
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <h2 class="text-lg font-semibold text-blue-300 mb-4" data-i18n="anchorSettings">数字人设置</h2>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="anchorPrompt">主播形象描述</label>
+          <textarea id="a_prompt" rows="3" data-i18n-placeholder="anchorPromptPlaceholder" placeholder="一位专业的新闻主播，穿着正式西装，坐在现代化的新闻演播室中..." class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600"></textarea>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="anchorRefImage">参考图 (可选)</label>
+          <div class="flex items-center gap-4">
+            <label class="cursor-pointer px-4 py-2.5 glass-input rounded-lg text-sm transition inline-block hover:border-blue-500/30">
+              <span data-i18n="chooseImage">选择参考图</span>
+              <input id="a_ref_image" type="file" accept="image/*" class="hidden" onchange="updateLabel('a_ref_image','a_ref_name')">
+            </label>
+            <span id="a_ref_name" class="text-sm text-gray-500" data-i18n="notSelected">未选择</span>
+          </div>
+          <p class="text-xs text-gray-500 mt-1" data-i18n="anchorRefImageHint">可选。上传后以该图为基底微调主播形象；不上传则纯 AI 生成</p>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5"><span data-i18n="scriptText">口播稿件</span> <span class="text-red-400">*</span></label>
+          <textarea id="a_script" rows="8" data-i18n-placeholder="scriptTextPlaceholder" placeholder="输入主播要朗读的口播稿件..." class="w-full glass-input rounded-lg px-4 py-2.5 text-sm resize-y text-gray-100 placeholder-gray-600 font-mono"></textarea>
+          <p class="text-xs text-gray-500 mt-1"><span data-i18n="charCount">字数</span>: <span id="a_char_count">0</span></p>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-1.5" data-i18n="resolution">分辨率</label>
+          <select id="a_resolution" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+            <option value="768x1344" data-i18n="resPortraitHD">竖屏 9:16 (HD)</option>
+            <option value="1152x768" data-i18n="resLandscape">横屏 16:9</option>
+            <option value="1024x1024" data-i18n="resSquare">方形 1:1</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Audio Config (Anchor) -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('a_audio_body')">
+          <h2 class="text-lg font-semibold text-blue-300" data-i18n="audioConfig">音频配置</h2>
+          <span id="a_audio_body-arrow" class="text-gray-500 text-xs">▶</span>
+        </div>
+        <div id="a_audio_body" class="collapse-body hidden mt-4">
+          <!-- Audio Source Selector (Anchor only) -->
+          <div class="mb-4 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+            <label class="block text-sm text-gray-400 mb-2" data-i18n="audioSource">音频来源</label>
+            <div class="flex flex-col gap-2">
+              <label class="flex items-start gap-3 cursor-pointer group">
+                <input type="radio" name="a_audio_source" value="post_stitch" checked class="mt-0.5 accent-blue-500">
+                <div>
+                  <span class="text-sm text-gray-200 group-hover:text-white transition" data-i18n="audioPostStitch">后拼接音频</span>
+                  <p class="text-xs text-gray-500 mt-0.5" data-i18n="audioPostStitchDesc">音频效果可控（可选语音、语速），但嘴型较难匹配</p>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 cursor-pointer group">
+                <input type="radio" name="a_audio_source" value="model" class="mt-0.5 accent-blue-500">
+                <div>
+                  <span class="text-sm text-gray-200 group-hover:text-white transition" data-i18n="audioModel">模型音频</span>
+                  <p class="text-xs text-gray-500 mt-0.5" data-i18n="audioModelDesc">音频由模型控制，效果不可控；无语音角色/语速选项</p>
+                </div>
+              </label>
+            </div>
+          </div>
+          <div id="a_audio_controls">
+            <div class="flex items-center gap-3 mb-4">
+              <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+                <input type="checkbox" id="a_audio_enabled" checked class="rounded bg-gray-800 border-gray-600">
+                <span data-i18n="enableNarration">启用旁白配音</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="block text-sm text-gray-400 mb-1.5" data-i18n="voiceRole">语音角色</label>
+                <select id="a_voice" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+                  <option value="zh-CN-XiaoxiaoNeural">Xiaoxiao (温柔女声)</option>
+                  <option value="zh-CN-YunyangNeural">Yunyang (沉稳男声)</option>
+                  <option value="zh-CN-XiaoyiNeural">Xiaoyi (活泼女声)</option>
+                  <option value="zh-CN-YunxiNeural">Yunxi (年轻男声)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-400 mb-1.5" data-i18n="speechRate">语速</label>
+                <select id="a_rate" class="w-full glass-input rounded-lg px-3 py-2.5 text-sm text-gray-100">
+                  <option value="-30%">-30% (慢)</option>
+                  <option value="-15%">-15%</option>
+                  <option value="+0%" selected data-i18n="rateNormal">正常</option>
+                  <option value="+15%">+15%</option>
+                  <option value="+30%">+30% (快)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <script>
+        document.querySelectorAll('input[name="a_audio_source"]').forEach(r => {
+          r.addEventListener('change', function() {
+            const ctrl = document.getElementById('a_audio_controls');
+            const cb = document.getElementById('a_audio_enabled');
+            if (this.value === 'model') {
+              ctrl.classList.add('opacity-40', 'pointer-events-none');
+              cb.checked = false;
+            } else {
+              ctrl.classList.remove('opacity-40', 'pointer-events-none');
+              cb.checked = true;
+            }
+          });
+        });
+      </script>
+
+      <!-- Subtitle Config (Anchor) -->
+      <div class="glass-card rounded-2xl p-6 mb-4">
+        <div class="collapse-header flex items-center justify-between" onclick="toggleCollapse('a_subtitle_body')">
+          <h2 class="text-lg font-semibold text-blue-300" data-i18n="subtitleConfig">字幕配置</h2>
+          <span id="a_subtitle_body-arrow" class="text-gray-500 text-xs">▶</span>
+        </div>
+        <div id="a_subtitle_body" class="collapse-body hidden mt-4">
+          <div class="flex items-center gap-3 mb-4">
+            <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+              <input type="checkbox" id="a_subtitle_enabled" checked class="rounded bg-gray-800 border-gray-600">
+              <span data-i18n="enableSubtitle">启用字幕</span>
+            </label>
+          </div>
+          <div class="border-t border-white/5 pt-4">
+            <div class="mb-4">
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="subStyleMode">样式模式</label>
+              <select id="a_sub_style_mode" onchange="toggleSubStyleMode('a')" class="w-full glass-input rounded-lg px-3 py-2 text-sm text-gray-100">
+                <option value="fixed" data-i18n="subStyleFixed">固定样式</option>
+                <option value="llm" data-i18n="subStyleLLM">AI 智能样式</option>
+              </select>
+            </div>
+            <div id="a_sub_fixed_controls">
+              <p class="text-sm text-gray-400 mb-3" data-i18n="subtitleStyle">字幕样式</p>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subFont">字体</label>
+                  <input id="a_sub_font" value="STHeitiMedium.ttc" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subColor">颜色</label>
+                  <input id="a_sub_color" value="white" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subSize">字号</label>
+                  <input id="a_sub_fontsize" type="number" value="42" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subPosition">位置</label>
+                  <select id="a_sub_position" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                    <option value="bottom" data-i18n="posBottom">底部</option>
+                    <option value="top" data-i18n="posTop">顶部</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subStrokeColor">描边色</label>
+                  <input id="a_sub_stroke_color" value="black" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subStrokeWidth">描边宽</label>
+                  <input id="a_sub_stroke_width" type="number" value="2" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1" data-i18n="subBgColor">背景色</label>
+                  <input id="a_sub_bg_color" value="black@0.5" class="w-full glass-input rounded px-2 py-1.5 text-xs text-gray-100">
+                </div>
+              </div>
+            </div>
+            <div id="a_sub_llm_controls" class="hidden">
+              <label class="block text-sm text-gray-400 mb-1.5" data-i18n="subStyleHints">样式偏好描述</label>
+              <textarea id="a_sub_style_hints" rows="3" class="w-full glass-input rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500" placeholder='字幕放在画面下方三分之一区域，不要遮挡主播面部'></textarea>
+              <p class="text-xs text-gray-500 mt-1" data-i18n="subStyleHintsHint">描述期望的字幕样式变化规律，AI 会据此为每条字幕分配不同位置、颜色和字号</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-anchor" onclick="submitAnchor()" class="w-full py-3.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 rounded-xl text-base font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed glow-btn" data-i18n="startGenerate">
+        开始生成
+      </button>
+    </div>
+
+  </div>
+
+  <!-- ═══════════ List Panel ═══════════ -->
+  <div id="panel-list" class="hidden">
+    <div id="task-list-container" class="space-y-3">
+      <p class="text-gray-500 text-sm" data-i18n="loading">加载中...</p>
+    </div>
+  </div>
+
+  <!-- ═══════════ Progress Panel ═══════════ -->
+  <div id="progress-panel" class="hidden glass-card rounded-2xl p-6 mt-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-semibold text-blue-300" data-i18n="progress">生成进度</h2>
+      <div class="flex items-center gap-3">
+        <span id="progress-pct" class="text-sm text-gray-400">0%</span>
+        <button id="btn-stop" onclick="stopTask()" class="hidden text-xs px-3 py-1.5 bg-red-700/80 hover:bg-red-600 text-red-100 rounded-lg transition" data-i18n="stopTask">中断任务</button>
+      </div>
+    </div>
+
+    <div class="w-full bg-gray-800/50 rounded-full h-2.5 mb-6 overflow-hidden">
+      <div id="progress-bar" class="bg-gradient-to-r from-blue-500 via-sky-400 to-amber-400 h-2.5 rounded-full transition-all duration-500 progress-glow" style="width:0%"></div>
+    </div>
+
+    <div class="space-y-2" id="steps-container"></div>
+
+    <div id="progress-message" class="mt-4 text-sm text-gray-400"></div>
+
+    <div id="result-area" class="hidden mt-4 p-4 glass-card rounded-lg">
+      <p class="text-green-400 text-sm font-medium mb-2" data-i18n="videoComplete">视频生成完成!</p>
+      <video id="result-video" controls class="w-full rounded-lg max-h-96"></video>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// i18n
+// ═══════════════════════════════════════════════════
+
+const T = {
+  zh: {
+    subtitle: 'AI 视频，一键生成',
+    apiKeyTitle: 'API Key 配置', apiKeyNotConfigured: '未配置', apiKeyConfigured: '已配置',
+    apiKeyPlaceholder: '输入 Agnes API Key', apiKeyMasked: '已配置 (●●●)', save: '保存',
+    clear: '清除', clearConfirm: '确定要清除已配置的 API Key 吗？', apiKeyFromEnv: '已配置 (环境变量)',
+    clearEnvHint: '当前 API Key 来自环境变量 AGNES_API_KEY，无法从界面清除。请取消环境变量后重试。',
+    workspaceTitle: '工作目录', workspaceNone: '未设置', workspaceActive: '已激活', workspaceAdd: '添加',
+    workspacePathPlaceholder: '点击右侧"浏览"选择目录', workspaceNamePlaceholder: '名称（可选）',
+    workspaceActivate: '激活', workspaceRemove: '移除', workspaceActiveBadge: '当前',
+    workspaceCurrentActive: '当前激活空间', workspaceBrowse: '浏览…', workspaceDefault: '默认',
+    workspaceListTitle: '所有空间', workspaceListHint: '点击「激活」切换当前使用的工作目录',
+    workspaceRegressionHint: '当前为回归测试专用空间，由环境变量锁定，无法在界面修改。',
+    workspaceRemoveConfirm: '确定要从列表移除该工作目录吗？（不会删除磁盘文件）',
+    tabCreate: '新建任务', tabList: '任务列表',
+    ttSimple: '简易图像视频', ttCreative: '创意长视频', ttManuscript: '稿件长视频',
+    subModeLabel: '生成类型', subModeVideo: '🎬 视频', subModeImage: '🖼️ 图像',
+    simpleSettings: '简单视频设置', creativeSettings: '创意设置', manuscriptSettings: '稿件设置',
+    promptLabel: '视频描述', promptPlaceholder: '描述你想要的视频画面...',
+    genMode: '生成模式', modeT2v: '文生视频', modeI2v: '图生视频', modeKeyframesSimple: '关键帧',
+    duration: '时长', resolution: '分辨率',
+    resPortrait: '竖屏 9:16', resLandscape: '横屏 16:9', resSquare: '方形 1:1',
+    refImageSimple: '参考图', endFrameImage: '尾帧图',
+    chooseImage: '选择参考图', notSelected: '未选择',
+    advancedSettings: '高级设置', optional: '可选', seedPlaceholder: '留空随机', negativePlaceholder: '排除不希望出现的元素',
+    taskName: '任务名称', taskNamePlaceholder: '可选，留空自动生成',
+    ideaLabel: '创意描述', ideaPlaceholder: '描述你心中的故事、场景和角色...',
+    userRequirement: '用户要求', visualStyle: '视觉风格',
+    requirementDefault: '4个场景，每个场景5秒，电影质感', styleDefault: '电影质感写实风格',
+    chainingMode: '串联模式', modeKeyframes: 'keyframes (推荐)', modeTi2vid: 'ti2vid (过渡帧)', modeNone: 'none (独立场景)',
+    referenceImage: '参考图 (可选)', refDescription: '可选。提供后所有场景将以该图为视觉锚点；不提供则自动从故事中生成角色参考图',
+    customEndFrames: '自定义尾帧 (可选)', enableCustomEndFrames: '启用自定义尾帧',
+    genEndFramesFromRef: '基于参考图生成尾帧 (i2i)', endFrameDesc: '每个场景一张尾帧图，按顺序对应。',
+    scene_: '场景', addEndFrame: '+ 添加尾帧',
+    audioConfig: '音频配置', subtitleConfig: '字幕配置', enableNarration: '启用旁白配音', enableSubtitle: '启用字幕',
+    voiceRole: '语音角色', speechRate: '语速', rateNormal: '正常',
+    subtitleStyle: '字幕样式', subFont: '字体', subColor: '颜色', subSize: '字号', subPosition: '位置', posBottom: '底部', posTop: '顶部',
+    subStrokeColor: '描边色', subStrokeWidth: '描边宽', subBgColor: '背景色',
+    subStyleMode: '样式模式', subStyleFixed: '固定样式', subStyleLLM: 'AI 智能样式',
+    subStyleHints: '样式偏好描述', subStyleHintsHint: '描述你期望的字幕样式变化规律，AI 会据此为每条字幕分配不同位置、颜色和字号',
+    manuscriptText: '稿件正文', manuscriptPlaceholder: '粘贴你的文章、新闻稿、公众号文章等...',
+    charCount: '字数',
+    startGenerate: '开始生成视频', submitting: '提交中...', taskRunning: '任务进行中...',
+    loading: '加载中...', noTasks: '暂无任务', loadFailed: '加载失败',
+    progress: '生成进度', stopTask: '中断任务',
+    // Progress steps — simple
+    sStepSubmit: '提交任务', sStepVideoGen: '视频生成',
+    // Progress steps — creative
+    cStepInit: '初始化', cStepImageAnalysis: '图片分析', cStepStory: '故事生成',
+    cStepCharacterRef: '角色参考图', cStepScript: '脚本编写', cStepEndFramePrompts: '尾帧提示词',
+    cStepEndFrameGen: '尾帧生成', cStepVideoGen: '视频生成', cStepAudio: '音频生成', cStepSubtitle: '字幕生成', cStepConcat: '视频拼接',
+    // Progress steps — manuscript
+    mStepSplit: '文本拆分', mStepScenePrompts: '场景Prompt', mStepVideoGen: '视频生成', mStepAudio: '音频生成', mStepSubtitle: '字幕生成', mStepConcat: '视频拼接',
+    videoComplete: '视频生成完成!', taskComplete: '任务已完成',
+    taskId: '任务ID', dir: '目录', idea_: '创意', sceneCount: '场景数', chainingMode_: '串联模式',
+    artifact: '产物', paragraphCount: '段落数',
+    statusCompleted: '已完成', statusRunning: '进行中', statusFailed: '失败', statusPending: '待处理', statusQueued: '排队中',
+    btnView: '查看', btnViewProgress: '查看进度', btnResume: '续传', btnStop: '中断',
+    sceneUnit: '个场景', paraUnit: '段',
+    typeSimple: '简单', typeCreative: '创意', typeManuscript: '稿件', typeImage: '图片',
+    stopConfirm: '确定要中断当前任务吗？中断后可到任务列表续传。',
+    stopConfirmById: '确定要中断该任务吗？中断后可续传。',
+    stopped: '任务已中断，可在任务列表中续传', stoppedById: '任务已中断',
+    enterApiKey: '请输入 API Key', enterPrompt: '请输入视频描述', enterIdea: '请输入创意描述', enterText: '请输入稿件内容',
+    taskRunningWarn: '已有任务正在运行或排队中，请等待完成',
+    failCreate: '创建失败', failResume: '续传失败', failLoad: '加载任务详情失败', failStop: '中断失败',
+    stopping: '正在中断...', submitted: '任务已提交，请耐心等待',
+    resumed: '续传已开始，请耐心等待', watchLog: '提示：请观察控制台日志，耐心等待生成完成。',
+    task_: '任务', genFailed: '任务生成失败', genFailedMsg: '请查看控制台日志排查问题，然后到任务列表续传。',
+    gotoResume: '前往任务列表续传', connLost: '连接中断',
+    connLostMsg: '与服务端的实时连接已断开。服务可能仍在后台运行。可到任务列表查看状态并续传。',
+    gotoList: '前往任务列表',     reconnecting: '实时连接断开，正在重试...',
+    ttAnchor: '数字人口播',
+    ttImage: '简单图片', imageSettings: '图片设置',
+    imagePrompt: '图片描述', imagePromptPlaceholder: '描述你想要的图片画面...',
+    imageSize: '图片尺寸', refImageHint: '可选。上传后以该图为基底生成变体；不上传则纯 AI 生成',
+    imgGenerate: '开始生成图片', imgComplete: '图片生成完成!', generating: '生成中...', enterImagePrompt: '请输入图片描述',
+    anchorSettings: '数字人设置',
+    anchorPrompt: '主播形象描述',
+    anchorPromptPlaceholder: '一位专业的新闻主播，穿着正式西装，坐在现代化的新闻演播室中...',
+    anchorRefImage: '参考图 (可选)',
+    anchorRefImageHint: '可选。上传后以该图为基底微调主播形象；不上传则纯 AI 生成',
+    scriptText: '口播稿件',
+    scriptTextPlaceholder: '输入主播要朗读的口播稿件...',
+    resPortraitHD: '竖屏 9:16 (HD)',
+    subPositionHints: '字幕位置要求',
+    subPositionHintsPlaceholder: '字幕放在画面下方三分之一区域，不要遮挡主播面部',
+    typeAnchor: '数字人',
+    audioSource: '音频来源',
+    audioPostStitch: '后拼接音频',
+    audioPostStitchDesc: '音频效果可控（可选语音、语速），但嘴型较难匹配',
+    audioModel: '模型音频',
+    audioModelDesc: '音频由模型控制，效果不可控；无语音角色/语速选项',
+    aStepGenerateAnchor: '数字人形象生成',
+    aStepSplit: '稿件拆分',
+    aStepClipPrompts: '动态描述生成',
+    aStepClipGen: '分段视频生成',
+    aStepAudio: '读稿音频生成',
+    aStepSubtitle: '字幕生成',
+    aStepConcat: '视频拼接合成',
+    systemPrompt: '系统提示词',
+    systemPromptPlaceholder: '给模型的额外提示指令（如风格、质量要求），不影响生成内容的主体描述',
+  },
+  en: {
+    subtitle: 'AI Video, One Click',
+    apiKeyTitle: 'API Key Configuration', apiKeyNotConfigured: 'Not configured', apiKeyConfigured: 'Configured',
+    apiKeyPlaceholder: 'Enter Agnes API Key', apiKeyMasked: 'Configured (●●●)', save: 'Save',
+    clear: 'Clear', clearConfirm: 'Are you sure you want to clear the configured API Key?', apiKeyFromEnv: 'Configured (env)',
+    clearEnvHint: 'The API Key is set via environment variable AGNES_API_KEY and cannot be cleared from the UI.',
+    workspaceTitle: 'Working Directory', workspaceNone: 'Not set', workspaceActive: 'Active', workspaceAdd: 'Add',
+    workspacePathPlaceholder: 'Click "Browse" to select a directory', workspaceNamePlaceholder: 'Name (optional)',
+    workspaceActivate: 'Activate', workspaceRemove: 'Remove', workspaceActiveBadge: 'Current',
+    workspaceCurrentActive: 'Current Active Workspace', workspaceBrowse: 'Browse…', workspaceDefault: 'Default',
+    workspaceListTitle: 'All Workspaces', workspaceListHint: 'Click "Activate" to switch the current working directory',
+    workspaceRegressionHint: 'This is a regression test workspace, locked by environment variable and cannot be changed from the UI.',
+    workspaceRemoveConfirm: 'Remove this working directory from the list? (Disk files are not deleted)',
+    tabCreate: 'New Task', tabList: 'Task List',
+    ttSimple: 'Image & Video', ttCreative: 'Creative Video', ttManuscript: 'Article Video',
+    subModeLabel: 'Type', subModeVideo: '🎬 Video', subModeImage: '🖼️ Image',
+    simpleSettings: 'Simple Video Settings', creativeSettings: 'Creative Settings', manuscriptSettings: 'Article Settings',
+    promptLabel: 'Video Description', promptPlaceholder: 'Describe the video you want...',
+    genMode: 'Generation Mode', modeT2v: 'Text to Video', modeI2v: 'Image to Video', modeKeyframesSimple: 'Keyframes',
+    duration: 'Duration', resolution: 'Resolution',
+    resPortrait: 'Portrait 9:16', resLandscape: 'Landscape 16:9', resSquare: 'Square 1:1',
+    refImageSimple: 'Reference Image', endFrameImage: 'End Frame Image',
+    chooseImage: 'Choose Image', notSelected: 'Not selected',
+    advancedSettings: 'Advanced Settings', optional: 'Optional', seedPlaceholder: 'Leave blank for random', negativePlaceholder: 'Elements to exclude',
+    taskName: 'Task Name', taskNamePlaceholder: 'Optional, auto-generated if blank',
+    ideaLabel: 'Idea Description', ideaPlaceholder: 'Describe your story, scenes, and characters...',
+    userRequirement: 'Requirements', visualStyle: 'Visual Style',
+    requirementDefault: '4 scenes, 5 seconds each, cinematic quality', styleDefault: 'cinematic realistic style',
+    chainingMode: 'Chaining Mode', modeKeyframes: 'keyframes (recommended)', modeTi2vid: 'ti2vid (transition)', modeNone: 'none (independent)',
+    referenceImage: 'Reference Image (Optional)', refDescription: 'Optional. All scenes use this as visual anchor. Auto-generated if not provided.',
+    customEndFrames: 'Custom End Frames (Optional)', enableCustomEndFrames: 'Enable custom end frames',
+    genEndFramesFromRef: 'Generate end frames from ref (i2i)', endFrameDesc: 'One end frame per scene, in order.',
+    scene_: 'Scene', addEndFrame: '+ Add end frame',
+    audioConfig: 'Audio Config', subtitleConfig: 'Subtitle Config', enableNarration: 'Enable narration', enableSubtitle: 'Enable subtitle',
+    voiceRole: 'Voice Role', speechRate: 'Speech Rate', rateNormal: 'Normal',
+    subtitleStyle: 'Subtitle Style', subFont: 'Font', subColor: 'Color', subSize: 'Size', subPosition: 'Position', posBottom: 'Bottom', posTop: 'Top',
+    subStrokeColor: 'Stroke Color', subStrokeWidth: 'Stroke Width', subBgColor: 'BG Color',
+    subStyleMode: 'Style Mode', subStyleFixed: 'Fixed', subStyleLLM: 'AI Smart',
+    subStyleHints: 'Style Preferences', subStyleHintsHint: 'Describe how subtitles should vary in position, color, and size. AI will assign per-subtitle styles accordingly.',
+    manuscriptText: 'Article Text', manuscriptPlaceholder: 'Paste your article, news, blog post...',
+    charCount: 'Characters',
+    startGenerate: 'Start Generating', submitting: 'Submitting...', taskRunning: 'Task in progress...',
+    loading: 'Loading...', noTasks: 'No tasks', loadFailed: 'Load failed',
+    progress: 'Progress', stopTask: 'Stop Task',
+    sStepSubmit: 'Submit', sStepVideoGen: 'Video Generation',
+    cStepInit: 'Init', cStepImageAnalysis: 'Image Analysis', cStepStory: 'Story',
+    cStepCharacterRef: 'Character Ref', cStepScript: 'Script', cStepEndFramePrompts: 'End Frame Prompts',
+    cStepEndFrameGen: 'End Frame Gen', cStepVideoGen: 'Video Gen', cStepAudio: 'Audio', cStepSubtitle: 'Subtitle', cStepConcat: 'Concatenate',
+    mStepSplit: 'Text Split', mStepScenePrompts: 'Scene Prompts', mStepVideoGen: 'Video Gen', mStepAudio: 'Audio', mStepSubtitle: 'Subtitle', mStepConcat: 'Concatenate',
+    videoComplete: 'Video generation complete!', taskComplete: 'Task completed',
+    taskId: 'Task ID', dir: 'Directory', idea_: 'Idea', sceneCount: 'Scenes', chainingMode_: 'Chaining',
+    artifact: 'Output', paragraphCount: 'Paragraphs',
+    statusCompleted: 'Completed', statusRunning: 'Running', statusFailed: 'Failed', statusPending: 'Pending', statusQueued: 'Queued',
+    btnView: 'View', btnViewProgress: 'Progress', btnResume: 'Resume', btnStop: 'Stop',
+    sceneUnit: ' scenes', paraUnit: ' paragraphs',
+    typeSimple: 'Simple', typeCreative: 'Creative', typeManuscript: 'Article', typeImage: 'Image',
+    stopConfirm: 'Stop the current task? It can be resumed from the task list.',
+    stopConfirmById: 'Stop this task? It can be resumed later.',
+    stopped: 'Task stopped, resumable from task list', stoppedById: 'Task stopped',
+    enterApiKey: 'Please enter your API Key', enterPrompt: 'Please describe the video', enterIdea: 'Please describe your idea', enterText: 'Please enter article text',
+    taskRunningWarn: 'A task is already running or queued',
+    failCreate: 'Failed to create', failResume: 'Failed to resume', failLoad: 'Failed to load', failStop: 'Failed to stop',
+    stopping: 'Stopping...', submitted: 'Task submitted, please wait',
+    resumed: 'Task resumed, please wait', watchLog: 'Please check console logs and wait patiently.',
+    task_: 'Task', genFailed: 'Task failed', genFailedMsg: 'Check console logs, then resume from task list.',
+    gotoResume: 'Go to task list', connLost: 'Connection Lost',
+    connLostMsg: 'Connection lost. Server may still be running. Check task list for status.',
+    gotoList: 'Go to task list', reconnecting: 'Connection lost, retrying...',
+    ttAnchor: 'Digital Human',
+    ttImage: 'Simple Image', imageSettings: 'Image Settings',
+    imagePrompt: 'Image Description', imagePromptPlaceholder: 'Describe the image you want...',
+    imageSize: 'Image Size', refImageHint: 'Optional. Upload to generate variations; leave blank for pure AI generation.',
+    imgGenerate: 'Generate Image', imgComplete: 'Image generated!', generating: 'Generating...', enterImagePrompt: 'Please enter an image description',
+    anchorSettings: 'Digital Human Settings',
+    anchorPrompt: 'Anchor Appearance',
+    anchorPromptPlaceholder: 'A professional news anchor in a suit, sitting in a modern news studio...',
+    anchorRefImage: 'Reference Image (Optional)',
+    anchorRefImageHint: 'Optional. Upload to fine-tune the anchor appearance; leave blank for pure AI generation.',
+    scriptText: 'Script Text',
+    scriptTextPlaceholder: 'Enter the script for the anchor to read...',
+    resPortraitHD: 'Portrait 9:16 (HD)',
+    subPositionHints: 'Subtitle Position Hints',
+    subPositionHintsPlaceholder: 'Place subtitles in the lower third, avoid covering the anchor\'s face',
+    typeAnchor: 'Anchor',
+    audioSource: 'Audio Source',
+    audioPostStitch: 'Post-stitch Audio',
+    audioPostStitchDesc: 'Audio quality controllable (voice, speed), but lip sync harder to match',
+    audioModel: 'Model Audio',
+    audioModelDesc: 'Audio controlled by model, effect unpredictable; no voice/speed options',
+    aStepGenerateAnchor: 'Anchor Image Gen',
+    aStepSplit: 'Script Split',
+    aStepClipPrompts: 'Clip Prompts Gen',
+    aStepClipGen: 'Segment Video Gen',
+    aStepAudio: 'Audio Gen',
+    aStepSubtitle: 'Subtitle Gen',
+    aStepConcat: 'Video Concat',
+    systemPrompt: 'System Prompt',
+    systemPromptPlaceholder: 'Extra instructions for the model (e.g. style, quality), does not affect the subject description',
+  },
+  ru: {
+    subtitle: 'AI Видео, Один клик',
+    apiKeyTitle: 'API Key', apiKeyNotConfigured: 'Не настроен', apiKeyConfigured: 'Настроен',
+    apiKeyPlaceholder: 'Введите Agnes API Key', apiKeyMasked: 'Настроен (●●●)', save: 'Сохранить',
+    clear: 'Очистить', clearConfirm: 'Вы уверены, что хотите удалить API Key?', apiKeyFromEnv: 'Настроен (env)',
+    clearEnvHint: 'API Key задан через переменную AGNES_API_KEY и не может быть удалён из интерфейса.',
+    workspaceTitle: 'Рабочий каталог', workspaceNone: 'Не задан', workspaceActive: 'Активен', workspaceAdd: 'Добавить',
+    workspacePathPlaceholder: 'Нажмите «Обзор» для выбора каталога', workspaceNamePlaceholder: 'Имя (необязательно)',
+    workspaceActivate: 'Активировать', workspaceRemove: 'Удалить', workspaceActiveBadge: 'Текущий',
+    workspaceCurrentActive: 'Текущий активный каталог', workspaceBrowse: 'Обзор…', workspaceDefault: 'По умолчанию',
+    workspaceListTitle: 'Все каталоги', workspaceListHint: 'Нажмите «Активировать» для переключения рабочего каталога',
+    workspaceRegressionHint: 'Это рабочее пространство для регрессионных тестов, заблокировано переменной окружения и не может быть изменено в интерфейсе.',
+    workspaceRemoveConfirm: 'Удалить этот рабочий каталог из списка? (Файлы на диске не удаляются)',
+    tabCreate: 'Новая задача', tabList: 'Список задач',
+    ttSimple: 'Изобр. и видео', ttCreative: 'Креативное видео', ttManuscript: 'Видео из статьи',
+    subModeLabel: 'Тип', subModeVideo: '🎬 Видео', subModeImage: '🖼️ Изображение',
+    simpleSettings: 'Настройки простого видео', creativeSettings: 'Настройки сценария', manuscriptSettings: 'Настройки статьи',
+    promptLabel: 'Описание видео', promptPlaceholder: 'Опишите желаемое видео...',
+    genMode: 'Режим', modeT2v: 'Текст в видео', modeI2v: 'Изображение в видео', modeKeyframesSimple: 'Ключевые кадры',
+    duration: 'Длительность', resolution: 'Разрешение',
+    resPortrait: 'Вертикальное 9:16', resLandscape: 'Горизонтальное 16:9', resSquare: 'Квадрат 1:1',
+    refImageSimple: 'Референс', endFrameImage: 'Финальный кадр',
+    chooseImage: 'Выбрать', notSelected: 'Не выбрано',
+    advancedSettings: 'Расширенные', optional: 'Опционально', seedPlaceholder: 'Пусто = случайно', negativePlaceholder: 'Исключить элементы',
+    taskName: 'Название', taskNamePlaceholder: 'Необязательно',
+    ideaLabel: 'Идея', ideaPlaceholder: 'Опишите историю, сцены, персонажей...',
+    userRequirement: 'Требования', visualStyle: 'Стиль',
+    requirementDefault: '4 сцены, по 5 секунд, кинематографическое качество', styleDefault: 'кинематографический реалистичный стиль',
+    chainingMode: 'Связывание', modeKeyframes: 'keyframes', modeTi2vid: 'ti2vid', modeNone: 'none',
+    referenceImage: 'Референс', refDescription: 'Все сцены используют это изображение.',
+    customEndFrames: 'Финальные кадры', enableCustomEndFrames: 'Включить',
+    genEndFramesFromRef: 'Создать из референса (i2i)', endFrameDesc: 'Один кадр на сцену.',
+    scene_: 'Сцена', addEndFrame: '+ Кадр',
+    audioConfig: 'Аудио', subtitleConfig: 'Субтитры', enableNarration: 'Озвучка', enableSubtitle: 'Субтитры',
+    voiceRole: 'Голос', speechRate: 'Скорость', rateNormal: 'Нормальная',
+    subtitleStyle: 'Субтитры', subFont: 'Шрифт', subColor: 'Цвет', subSize: 'Размер', subPosition: 'Позиция', posBottom: 'Низ', posTop: 'Верх',
+    subStrokeColor: 'Цвет обводки', subStrokeWidth: 'Ширина обводки', subBgColor: 'Цвет фона',
+    subStyleMode: 'Режим', subStyleFixed: 'Фикс.', subStyleLLM: 'AI стиль',
+    subStyleHints: 'Описание стиля', subStyleHintsHint: 'Опишите желаемое изменение стиля субтитров. AI назначит каждой субтитре позицию, цвет и размер.',
+    manuscriptText: 'Текст статьи', manuscriptPlaceholder: 'Вставьте статью...',
+    charCount: 'Символов',
+    startGenerate: 'Начать генерацию', submitting: 'Отправка...', taskRunning: 'Выполняется...',
+    loading: 'Загрузка...', noTasks: 'Нет задач', loadFailed: 'Ошибка загрузки',
+    progress: 'Прогресс', stopTask: 'Остановить',
+    sStepSubmit: 'Отправка', sStepVideoGen: 'Генерация видео',
+    cStepInit: 'Инициализация', cStepImageAnalysis: 'Анализ', cStepStory: 'Сюжет',
+    cStepCharacterRef: 'Персонаж', cStepScript: 'Сценарий', cStepEndFramePrompts: 'Промпты кадров',
+    cStepEndFrameGen: 'Генерация кадров', cStepVideoGen: 'Генерация видео', cStepAudio: 'Аудио', cStepSubtitle: 'Субтитры', cStepConcat: 'Сборка',
+    mStepSplit: 'Разбиение', mStepScenePrompts: 'Промпты', mStepVideoGen: 'Генерация видео', mStepAudio: 'Аудио', mStepSubtitle: 'Субтитры', mStepConcat: 'Сборка',
+    videoComplete: 'Видео готово!', taskComplete: 'Задача выполнена',
+    taskId: 'ID', dir: 'Папка', idea_: 'Идея', sceneCount: 'Сцены', chainingMode_: 'Режим',
+    artifact: 'Результат', paragraphCount: 'Параграфов',
+    statusCompleted: 'Готово', statusRunning: 'Работает', statusFailed: 'Ошибка', statusPending: 'Ожидание', statusQueued: 'В очереди',
+    btnView: 'Просмотр', btnViewProgress: 'Прогресс', btnResume: 'Продолжить', btnStop: 'Стоп',
+    sceneUnit: ' сцен', paraUnit: ' параграфов',
+    typeSimple: 'Простое', typeCreative: 'Креатив', typeManuscript: 'Статья', typeImage: 'Изображение',
+    stopConfirm: 'Остановить задачу?', stopConfirmById: 'Остановить?',
+    stopped: 'Остановлена', stoppedById: 'Остановлена',
+    enterApiKey: 'Введите API Key', enterPrompt: 'Опишите видео', enterIdea: 'Опишите идею', enterText: 'Введите текст',
+    taskRunningWarn: 'Задача уже выполняется или в очереди',
+    failCreate: 'Ошибка создания', failResume: 'Ошибка возобновления', failLoad: 'Ошибка загрузки', failStop: 'Ошибка остановки',
+    stopping: 'Остановка...', submitted: 'Задача отправлена',
+    resumed: 'Задача возобновлена', watchLog: 'Следите за логами.',
+    task_: 'Задача', genFailed: 'Ошибка', genFailedMsg: 'Проверьте логи.',
+    gotoResume: 'К списку задач', connLost: 'Соединение потеряно',
+    connLostMsg: 'Соединение потеряно.', gotoList: 'К списку', reconnecting: 'Переподключение...',
+    ttAnchor: 'Цифровой человек',
+    ttImage: 'Простое изображение', imageSettings: 'Настройки изображения',
+    imagePrompt: 'Описание', imagePromptPlaceholder: 'Опишите желаемое изображение...',
+    imageSize: 'Размер', refImageHint: 'Опционально. Загрузите для создания вариаций.',
+    imgGenerate: 'Создать', imgComplete: 'Изображение создано!', generating: 'Создание...', enterImagePrompt: 'Введите описание изображения',
+    anchorSettings: 'Настройки ведущего',
+    anchorPrompt: 'Внешность ведущего',
+    anchorPromptPlaceholder: 'Профессиональный ведущий новостей в костюме, в современной студии...',
+    anchorRefImage: 'Референс (опционально)',
+    anchorRefImageHint: 'Опционально. Загрузите для точной настройки внешности ведущего.',
+    scriptText: 'Текст сценария',
+    scriptTextPlaceholder: 'Введите текст для ведущего...',
+    resPortraitHD: 'Вертикальное 9:16 (HD)',
+    subPositionHints: 'Позиция субтитров',
+    subPositionHintsPlaceholder: 'Разместите субтитры в нижней трети, избегая лица ведущего',
+    typeAnchor: 'Ведущий',
+    audioSource: 'Источник аудио',
+    audioPostStitch: 'Аудио после монтажа',
+    audioPostStitchDesc: 'Качество аудио контролируемо (голос, скорость), но синхронизация губ сложнее',
+    audioModel: 'Аудио модели',
+    audioModelDesc: 'Аудио управляется моделью, эффект непредсказуем',
+    aStepGenerateAnchor: 'Генерация образа',
+    aStepSplit: 'Разбиение текста',
+    aStepClipPrompts: 'Генерация промптов',
+    aStepClipGen: 'Генерация видео',
+    aStepAudio: 'Аудио',
+    aStepSubtitle: 'Субтитры',
+    aStepConcat: 'Сборка',
+    systemPrompt: 'Системный промпт',
+    systemPromptPlaceholder: 'Дополнительные инструкции для модели (стиль, качество), не влияют на основной контент',
+  },
+  ja: {
+    subtitle: 'AI動画、ワンクリック',
+    apiKeyTitle: 'API Key 設定', apiKeyNotConfigured: '未設定', apiKeyConfigured: '設定済み',
+    apiKeyPlaceholder: 'Agnes API Key を入力', apiKeyMasked: '設定済み (●●●)', save: '保存',
+    clear: 'クリア', clearConfirm: '設定済みのAPI Keyを削除しますか？', apiKeyFromEnv: '設定済み (環境変数)',
+    clearEnvHint: 'API Keyは環境変数 AGNES_API_KEY で設定されているため、画面から削除できません。',
+    workspaceTitle: '作業ディレクトリ', workspaceNone: '未設定', workspaceActive: '有効', workspaceAdd: '追加',
+    workspacePathPlaceholder: '右の「参照」をクリックして選択', workspaceNamePlaceholder: '名前（任意）',
+    workspaceActivate: '有効化', workspaceRemove: '削除', workspaceActiveBadge: '現在',
+    workspaceCurrentActive: '現在の有効スペース', workspaceBrowse: '参照…', workspaceDefault: 'デフォルト',
+    workspaceListTitle: 'すべてのスペース', workspaceListHint: '「有効化」をクリックして作業ディレクトリを切り替え',
+    workspaceRegressionHint: '現在は回帰テスト専用スペースです。環境変数でロックされており、画面では変更できません。',
+    workspaceRemoveConfirm: 'この作業ディレクトリをリストから削除しますか？（ディスク上のファイルは削除されません）',
+    tabCreate: '新規タスク', tabList: 'タスク一覧',
+    ttSimple: '画像＆動画', ttCreative: 'クリエイティブ動画', ttManuscript: '記事動画',
+    subModeLabel: '生成タイプ', subModeVideo: '🎬 動画', subModeImage: '🖼️ 画像',
+    simpleSettings: 'シンプル設定', creativeSettings: 'クリエイティブ設定', manuscriptSettings: '記事設定',
+    promptLabel: '動画説明', promptPlaceholder: '希望する動画を記述...',
+    genMode: 'モード', modeT2v: 'テキスト→動画', modeI2v: '画像→動画', modeKeyframesSimple: 'キーフレーム',
+    duration: '長さ', resolution: '解像度',
+    resPortrait: '縦型 9:16', resLandscape: '横型 16:9', resSquare: '正方形 1:1',
+    refImageSimple: '参照画像', endFrameImage: '最終フレーム',
+    chooseImage: '画像を選択', notSelected: '未選択',
+    advancedSettings: '詳細設定', optional: '任意', seedPlaceholder: '空欄=ランダム', negativePlaceholder: '除外要素',
+    taskName: 'タスク名', taskNamePlaceholder: '任意',
+    ideaLabel: 'アイデア', ideaPlaceholder: 'ストーリーを記述...',
+    userRequirement: '要件', visualStyle: 'スタイル',
+    requirementDefault: '4シーン、各5秒、映画品質', styleDefault: '映画のようなリアルなスタイル',
+    chainingMode: '連鎖', modeKeyframes: 'keyframes', modeTi2vid: 'ti2vid', modeNone: 'none',
+    referenceImage: '参照画像', refDescription: '全シーンの視覚アンカー。',
+    customEndFrames: '最終フレーム', enableCustomEndFrames: '有効化',
+    genEndFramesFromRef: '参照から生成 (i2i)', endFrameDesc: 'シーンごとに1枚。',
+    scene_: 'シーン', addEndFrame: '+ 追加',
+    audioConfig: '音声設定', subtitleConfig: '字幕設定', enableNarration: 'ナレーション', enableSubtitle: '字幕を有効',
+    voiceRole: '音声', speechRate: '速度', rateNormal: '標準',
+    subtitleStyle: '字幕', subFont: 'フォント', subColor: '色', subSize: 'サイズ', subPosition: '位置', posBottom: '下', posTop: '上',
+    subStrokeColor: '縁取り色', subStrokeWidth: '縁取り幅', subBgColor: '背景色',
+    subStyleMode: 'スタイルモード', subStyleFixed: '固定', subStyleLLM: 'AI スマート',
+    subStyleHints: 'スタイル設定', subStyleHintsHint: '字幕のスタイル変化パターンを記述。AIが字幕ごとに位置・色・サイズを割り当てます。',
+    manuscriptText: '記事テキスト', manuscriptPlaceholder: '記事を貼り付け...',
+    charCount: '文字数',
+    startGenerate: '生成開始', submitting: '送信中...', taskRunning: '実行中...',
+    loading: '読込中...', noTasks: 'タスクなし', loadFailed: '読込失敗',
+    progress: '進捗', stopTask: '中断',
+    sStepSubmit: '送信', sStepVideoGen: '動画生成',
+    cStepInit: '初期化', cStepImageAnalysis: '画像分析', cStepStory: 'ストーリー',
+    cStepCharacterRef: 'キャラ参照', cStepScript: '脚本', cStepEndFramePrompts: '最終フレームP',
+    cStepEndFrameGen: '最終フレーム生成', cStepVideoGen: '動画生成', cStepAudio: '音声生成', cStepSubtitle: '字幕生成', cStepConcat: '結合',
+    mStepSplit: 'テキスト分割', mStepScenePrompts: 'シーンP', mStepVideoGen: '動画生成', mStepAudio: '音声生成', mStepSubtitle: '字幕生成', mStepConcat: '結合',
+    videoComplete: '動画完了!', taskComplete: 'タスク完了',
+    taskId: 'ID', dir: 'ディレクトリ', idea_: 'アイデア', sceneCount: 'シーン', chainingMode_: '連鎖',
+    artifact: '出力', paragraphCount: '段落数',
+    statusCompleted: '完了', statusRunning: '実行中', statusFailed: '失敗', statusPending: '保留', statusQueued: '待機中',
+    btnView: '表示', btnViewProgress: '進捗', btnResume: '再開', btnStop: '停止',
+    sceneUnit: ' シーン', paraUnit: ' 段落',
+    typeSimple: 'シンプル', typeCreative: 'クリエイティブ', typeManuscript: '記事', typeImage: '画像',
+    stopConfirm: '中断しますか？', stopConfirmById: '中断しますか？',
+    stopped: '中断しました', stoppedById: '中断しました',
+    enterApiKey: 'API Keyを入力', enterPrompt: '動画を記述', enterIdea: 'アイデアを記述', enterText: 'テキストを入力',
+    taskRunningWarn: 'タスク実行中または待機中', failCreate: '作成失敗', failResume: '再開失敗', failLoad: '読込失敗', failStop: '停止失敗',
+    stopping: '停止中...', submitted: 'タスク送信済み', resumed: '再開済み', watchLog: 'コンソールログを確認。',
+    task_: 'タスク', genFailed: '生成失敗', genFailedMsg: 'ログを確認。',
+    gotoResume: 'タスク一覧へ', connLost: '接続切断', connLostMsg: '接続が切れました。',     gotoList: '一覧へ', reconnecting: '再接続中...',
+    ttAnchor: 'デジタルヒューマン',
+    ttImage: '簡単画像', imageSettings: '画像設定',
+    imagePrompt: '画像説明', imagePromptPlaceholder: '希望する画像を説明してください...',
+    imageSize: '画像サイズ', refImageHint: '任意。アップロードしてバリエーションを生成。',
+    imgGenerate: '画像生成', imgComplete: '画像生成完了!', generating: '生成中...', enterImagePrompt: '画像の説明を入力してください',
+    anchorSettings: 'アンカー設定',
+    anchorPrompt: 'アンカーの外見',
+    anchorPromptPlaceholder: 'スーツを着たプロのニュースキャスター、最新のニューススタジオで...',
+    anchorRefImage: '参照画像 (任意)',
+    anchorRefImageHint: '任意。アンカーの外見を微調整するためにアップロード。',
+    scriptText: '原稿テキスト',
+    scriptTextPlaceholder: 'アンカーが読み上げる原稿を入力...',
+    resPortraitHD: '縦型 9:16 (HD)',
+    subPositionHints: '字幕位置の指定',
+    subPositionHintsPlaceholder: '字幕は画面下部3分の1に配置、アンカーの顔を隠さないように',
+    typeAnchor: 'アンカー',
+    audioSource: '音声ソース',
+    audioPostStitch: '後付け音声',
+    audioPostStitchDesc: '音声品質は制御可能（声・速度）だが、口の動きとの一致は困難',
+    audioModel: 'モデル音声',
+    audioModelDesc: '音声はモデルが生成、効果は予測不可',
+    aStepGenerateAnchor: 'アンカー画像生成',
+    aStepSplit: '原稿分割',
+    aStepClipPrompts: '動的描述生成',
+    aStepClipGen: 'セグメント動画生成',
+    aStepAudio: '音声生成',
+    aStepSubtitle: '字幕生成',
+    aStepConcat: '動画結合',
+    systemPrompt: 'システムプロンプト',
+    systemPromptPlaceholder: 'モデルへの追加指示（スタイル、品質など）。生成内容の主体には影響しません',
+  },
+  ko: {
+    subtitle: 'AI 영상, 원클릭',
+    apiKeyTitle: 'API Key 설정', apiKeyNotConfigured: '미설정', apiKeyConfigured: '설정됨',
+    apiKeyPlaceholder: 'Agnes API Key 입력', apiKeyMasked: '설정됨 (●●●)', save: '저장',
+    clear: '초기화', clearConfirm: '설정된 API Key를 삭제하시겠습니까?', apiKeyFromEnv: '설정됨 (환경변수)',
+    clearEnvHint: 'API Key가 환경변수 AGNES_API_KEY로 설정되어 있어 화면에서 삭제할 수 없습니다.',
+    workspaceTitle: '작업 디렉토리', workspaceNone: '미설정', workspaceActive: '활성', workspaceAdd: '추가',
+    workspacePathPlaceholder: '오른쪽 "찾아보기"를 클릭하여 선택', workspaceNamePlaceholder: '이름 (선택)',
+    workspaceActivate: '활성화', workspaceRemove: '제거', workspaceActiveBadge: '현재',
+    workspaceCurrentActive: '현재 활성 공간', workspaceBrowse: '찾아보기…', workspaceDefault: '기본',
+    workspaceListTitle: '모든 공간', workspaceListHint: '「활성화」를 클릭하여 작업 디렉토리를 전환',
+    workspaceRegressionHint: '현재 회귀 테스트 전용 공간입니다. 환경 변수로 잠겨 있어 화면에서 변경할 수 없습니다.',
+    workspaceRemoveConfirm: '이 작업 디렉토리를 목록에서 제거하시겠습니까? (디스크 파일은 삭제되지 않음)',
+    tabCreate: '새 작업', tabList: '작업 목록',
+    ttSimple: '이미지 & 영상', ttCreative: '크리에이티브 영상', ttManuscript: '기사 영상',
+    subModeLabel: '생성 유형', subModeVideo: '🎬 영상', subModeImage: '🖼️ 이미지',
+    simpleSettings: '간단 설정', creativeSettings: '크리에이티브 설정', manuscriptSettings: '기사 설정',
+    promptLabel: '영상 설명', promptPlaceholder: '원하는 영상을 설명하세요...',
+    genMode: '모드', modeT2v: '텍스트→영상', modeI2v: '이미지→영상', modeKeyframesSimple: '키프레임',
+    duration: '길이', resolution: '해상도',
+    resPortrait: '세로 9:16', resLandscape: '가로 16:9', resSquare: '정사각 1:1',
+    refImageSimple: '참조 이미지', endFrameImage: '엔드 프레임',
+    chooseImage: '이미지 선택', notSelected: '미선택',
+    advancedSettings: '고급 설정', optional: '선택', seedPlaceholder: '비우기=랜덤', negativePlaceholder: '제외 요소',
+    taskName: '작업 이름', taskNamePlaceholder: '선택사항',
+    ideaLabel: '아이디어', ideaPlaceholder: '스토리를 설명하세요...',
+    userRequirement: '요구사항', visualStyle: '스타일',
+    requirementDefault: '4개 장면, 각 5초, 영화 품질', styleDefault: '영화 같은 사실적인 스타일',
+    chainingMode: '체인', modeKeyframes: 'keyframes', modeTi2vid: 'ti2vid', modeNone: 'none',
+    referenceImage: '참조 이미지', refDescription: '모든 장면의 시각 기준.',
+    customEndFrames: '엔드 프레임', enableCustomEndFrames: '활성화',
+    genEndFramesFromRef: '참조로 생성 (i2i)', endFrameDesc: '장면당 한 장.',
+    scene_: '장면', addEndFrame: '+ 추가',
+    audioConfig: '오디오 설정', subtitleConfig: '자막 설정', enableNarration: '내레이션', enableSubtitle: '자막 활성화',
+    voiceRole: '음성', speechRate: '속도', rateNormal: '보통',
+    subtitleStyle: '자막', subFont: '폰트', subColor: '색상', subSize: '크기', subPosition: '위치', posBottom: '하단', posTop: '상단',
+    subStrokeColor: '테두리 색', subStrokeWidth: '테두리 두께', subBgColor: '배경 색',
+    subStyleMode: '스타일 모드', subStyleFixed: '고정', subStyleLLM: 'AI 스마트',
+    subStyleHints: '스타일 설정', subStyleHintsHint: '자막 스타일 변화 패턴을 설명하세요. AI가 각 자막의 위치, 색상, 크기를 할당합니다.',
+    manuscriptText: '기사 텍스트', manuscriptPlaceholder: '기사를 붙여넣기...',
+    charCount: '글자 수',
+    startGenerate: '생성 시작', submitting: '제출 중...', taskRunning: '실행 중...',
+    loading: '로딩...', noTasks: '작업 없음', loadFailed: '로딩 실패',
+    progress: '진행', stopTask: '중단',
+    sStepSubmit: '제출', sStepVideoGen: '영상 생성',
+    cStepInit: '초기화', cStepImageAnalysis: '이미지 분석', cStepStory: '스토리',
+    cStepCharacterRef: '캐릭터', cStepScript: '대본', cStepEndFramePrompts: '엔드 프레임 P',
+    cStepEndFrameGen: '엔드 프레임 생성', cStepVideoGen: '영상 생성', cStepAudio: '오디오 생성', cStepSubtitle: '자막 생성', cStepConcat: '결합',
+    mStepSplit: '텍스트 분할', mStepScenePrompts: '씬 프롬프트', mStepVideoGen: '영상 생성', mStepAudio: '오디오 생성', mStepSubtitle: '자막 생성', mStepConcat: '결합',
+    videoComplete: '영상 완료!', taskComplete: '작업 완료',
+    taskId: 'ID', dir: '디렉토리', idea_: '아이디어', sceneCount: '장면', chainingMode_: '체인',
+    artifact: '출력', paragraphCount: '문단 수',
+    statusCompleted: '완료', statusRunning: '실행 중', statusFailed: '실패', statusPending: '대기', statusQueued: '대기열',
+    btnView: '보기', btnViewProgress: '진행', btnResume: '재개', btnStop: '중지',
+    sceneUnit: '개 장면', paraUnit: '개 문단',
+    typeSimple: '간단', typeCreative: '크리에이티브', typeManuscript: '기사', typeImage: '이미지',
+    stopConfirm: '중단하시겠습니까?', stopConfirmById: '중단하시겠습니까?',
+    stopped: '중단됨', stoppedById: '중단됨',
+    enterApiKey: 'API Key 입력', enterPrompt: '영상 설명', enterIdea: '아이디어 입력', enterText: '텍스트 입력',
+    taskRunningWarn: '작업 실행 중 또는 대기열', failCreate: '생성 실패', failResume: '재개 실패', failLoad: '로딩 실패', failStop: '중지 실패',
+    stopping: '중지 중...', submitted: '작업 제출됨', resumed: '재개됨', watchLog: '콘솔 로그를 확인하세요.',
+    task_: '작업', genFailed: '생성 실패', genFailedMsg: '로그를 확인하세요.',
+    gotoResume: '작업 목록으로', connLost: '연결 끊김', connLostMsg: '연결이 끊어졌습니다.',     gotoList: '목록으로', reconnecting: '재연결 중...',
+    ttAnchor: '디지털 휴먼',
+    ttImage: '간단 이미지', imageSettings: '이미지 설정',
+    imagePrompt: '이미지 설명', imagePromptPlaceholder: '원하는 이미지를 설명하세요...',
+    imageSize: '이미지 크기', refImageHint: '선택사항. 업로드하여 변형을 생성합니다.',
+    imgGenerate: '이미지 생성', imgComplete: '이미지 생성 완료!', generating: '생성 중...', enterImagePrompt: '이미지 설명을 입력하세요',
+    anchorSettings: '앵커 설정',
+    anchorPrompt: '앵커 외형',
+    anchorPromptPlaceholder: '정장을 입은 전문 뉴스 앵커, 현대적인 뉴스 스튜디오에서...',
+    anchorRefImage: '참조 이미지 (선택)',
+    anchorRefImageHint: '선택사항. 앵커 외형을 미세 조정하려면 업로드하세요.',
+    scriptText: '대본 텍스트',
+    scriptTextPlaceholder: '앵커가 읽을 대본을 입력하세요...',
+    resPortraitHD: '세로 9:16 (HD)',
+    subPositionHints: '자막 위치 힌트',
+    subPositionHintsPlaceholder: '자막을 화면 하단 1/3에 배치하고 앵커 얼굴을 가리지 않도록 하세요',
+    typeAnchor: '앵커',
+    audioSource: '오디오 소스',
+    audioPostStitch: '후처리 오디오',
+    audioPostStitchDesc: '오디오 품질 제어 가능(음성, 속도), 그러나 입 움직임 매칭이 어려움',
+    audioModel: '모델 오디오',
+    audioModelDesc: '오디오가 모델에 의해 생성되며 효과를 예측할 수 없음',
+    aStepGenerateAnchor: '앵커 이미지 생성',
+    aStepSplit: '원고 분할',
+    aStepClipPrompts: '동적 설명 생성',
+    aStepClipGen: '세그먼트 비디오 생성',
+    aStepAudio: '오디오 생성',
+    aStepSubtitle: '자막 생성',
+    aStepConcat: '비디오 결합',
+    systemPrompt: '시스템 프롬프트',
+    systemPromptPlaceholder: '모델에 대한 추가 지침(스타일, 품질 등). 생성 내용의 주제에는 영향을 미치지 않습니다',
+  },
+  ms: {
+    subtitle: 'Video AI, Satu Klik',
+    apiKeyTitle: 'API Key', apiKeyNotConfigured: 'Belum', apiKeyConfigured: 'Sudah',
+    apiKeyPlaceholder: 'Masukkan Agnes API Key', apiKeyMasked: 'Sudah (●●●)', save: 'Simpan',
+    clear: 'Padam', clearConfirm: 'Pasti mahu padam API Key?', apiKeyFromEnv: 'Sudah (env)',
+    clearEnvHint: 'API Key ditetapkan melalui pembolehubah AGNES_API_KEY dan tidak boleh dipadam dari UI.',
+    workspaceTitle: 'Direktori Kerja', workspaceNone: 'Tidak ditetapkan', workspaceActive: 'Aktif', workspaceAdd: 'Tambah',
+    workspacePathPlaceholder: 'Klik "Lihat" untuk memilih direktori', workspaceNamePlaceholder: 'Nama (pilihan)',
+    workspaceActivate: 'Aktifkan', workspaceRemove: 'Buang', workspaceActiveBadge: 'Semasa',
+    workspaceCurrentActive: 'Ruang Kerja Aktif Semasa', workspaceBrowse: 'Lihat…', workspaceDefault: 'Lalai',
+    workspaceListTitle: 'Semua Ruang Kerja', workspaceListHint: 'Klik "Aktifkan" untuk tukar direktori kerja semasa',
+    workspaceRegressionHint: 'Ini ruang kerja khusus untuk ujian regresi, dikunci oleh pembolehubah persekitaran dan tidak boleh diubah dari UI.',
+    workspaceRemoveConfirm: 'Buang direktori kerja ini dari senarai? (Fail pada cakera tidak dipadam)',
+    tabCreate: 'Tugas Baru', tabList: 'Senarai Tugas',
+    ttSimple: 'Imej & Video', ttCreative: 'Video Kreatif', ttManuscript: 'Video Artikel',
+    subModeLabel: 'Jenis', subModeVideo: '🎬 Video', subModeImage: '🖼️ Imej',
+    simpleSettings: 'Tetapan Ringkas', creativeSettings: 'Tetapan Kreatif', manuscriptSettings: 'Tetapan Artikel',
+    promptLabel: 'Penerangan Video', promptPlaceholder: 'Terangkan video yang diingini...',
+    genMode: 'Mod', modeT2v: 'Teks ke Video', modeI2v: 'Imej ke Video', modeKeyframesSimple: 'Bingkai Kunci',
+    duration: 'Tempoh', resolution: 'Resolusi',
+    resPortrait: 'Potret 9:16', resLandscape: 'Landskap 16:9', resSquare: 'Segi Empat 1:1',
+    refImageSimple: 'Imej Rujukan', endFrameImage: 'Bingkai Akhir',
+    chooseImage: 'Pilih Imej', notSelected: 'Tidak dipilih',
+    advancedSettings: 'Tetapan Lanjutan', optional: 'Pilihan', seedPlaceholder: 'Kosong=rawak', negativePlaceholder: 'Kecualikan elemen',
+    taskName: 'Nama Tugas', taskNamePlaceholder: 'Pilihan',
+    ideaLabel: 'Idea', ideaPlaceholder: 'Terangkan cerita anda...',
+    userRequirement: 'Keperluan', visualStyle: 'Gaya',
+    requirementDefault: '4 babak, 5 saat setiap satu, kualiti sinematik', styleDefault: 'gaya realistik sinematik',
+    chainingMode: 'Rantai', modeKeyframes: 'keyframes', modeTi2vid: 'ti2vid', modeNone: 'none',
+    referenceImage: 'Imej Rujukan', refDescription: 'Semua babak guna imej ini.',
+    customEndFrames: 'Bingkai Akhir', enableCustomEndFrames: 'Aktifkan',
+    genEndFramesFromRef: 'Hasilkan dari rujukan (i2i)', endFrameDesc: 'Satu bingkai per babak.',
+    scene_: 'Babak', addEndFrame: '+ Tambah',
+    audioConfig: 'Audio', subtitleConfig: 'Sarikata', enableNarration: 'Narasi', enableSubtitle: 'Aktifkan sarikata',
+    voiceRole: 'Suara', speechRate: 'Kelajuan', rateNormal: 'Biasa',
+    subtitleStyle: 'Sarikata', subFont: 'Fon', subColor: 'Warna', subSize: 'Saiz', subPosition: 'Kedudukan', posBottom: 'Bawah', posTop: 'Atas',
+    subStrokeColor: 'Warna Garis', subStrokeWidth: 'Lebar Garis', subBgColor: 'Warna Latar',
+    subStyleMode: 'Mod Gaya', subStyleFixed: 'Tetap', subStyleLLM: 'AI Pintar',
+    subStyleHints: 'Keutamaan Gaya', subStyleHintsHint: 'Terangkan corak perubahan gaya sarikata. AI akan tetapkan kedudukan, warna dan saiz bagi setiap sarikata.',
+    manuscriptText: 'Teks Artikel', manuscriptPlaceholder: 'Tampal artikel anda...',
+    charCount: 'Aksara',
+    startGenerate: 'Mula Hasilkan', submitting: 'Menghantar...', taskRunning: 'Berjalan...',
+    loading: 'Memuat...', noTasks: 'Tiada tugas', loadFailed: 'Gagal memuat',
+    progress: 'Kemajuan', stopTask: 'Henti',
+    sStepSubmit: 'Hantar', sStepVideoGen: 'Hasilkan Video',
+    cStepInit: 'Permulaan', cStepImageAnalysis: 'Analisis', cStepStory: 'Cerita',
+    cStepCharacterRef: 'Watak', cStepScript: 'Skrip', cStepEndFramePrompts: 'Bingkai Akhir P',
+    cStepEndFrameGen: 'Bingkai Akhir', cStepVideoGen: 'Video', cStepAudio: 'Audio', cStepSubtitle: 'Sarikata', cStepConcat: 'Gabung',
+    mStepSplit: 'Pecah Teks', mStepScenePrompts: 'Prompt', mStepVideoGen: 'Video', mStepAudio: 'Audio', mStepSubtitle: 'Sarikata', mStepConcat: 'Gabung',
+    videoComplete: 'Video selesai!', taskComplete: 'Tugas selesai',
+    taskId: 'ID', dir: 'Direktori', idea_: 'Idea', sceneCount: 'Babak', chainingMode_: 'Rantai',
+    artifact: 'Hasil', paragraphCount: 'Perenggan',
+    statusCompleted: 'Selesai', statusRunning: 'Berjalan', statusFailed: 'Gagal', statusPending: 'Menunggu', statusQueued: 'Dalam barisan',
+    btnView: 'Lihat', btnViewProgress: 'Kemajuan', btnResume: 'Sambung', btnStop: 'Henti',
+    sceneUnit: ' babak', paraUnit: ' perenggan',
+    typeSimple: 'Ringkas', typeCreative: 'Kreatif', typeManuscript: 'Artikel', typeImage: 'Imej',
+    stopConfirm: 'Hentikan tugas?', stopConfirmById: 'Hentikan?',
+    stopped: 'Dihentikan', stoppedById: 'Dihentikan',
+    enterApiKey: 'Masukkan API Key', enterPrompt: 'Terangkan video', enterIdea: 'Terangkan idea', enterText: 'Masukkan teks',
+    taskRunningWarn: 'Tugas sedang berjalan atau dalam barisan', failCreate: 'Gagal mencipta', failResume: 'Gagal sambung', failLoad: 'Gagal memuat', failStop: 'Gagal henti',
+    stopping: 'Menghentikan...', submitted: 'Tugas dihantar', resumed: 'Tugas disambung', watchLog: 'Periksa log konsol.',
+    task_: 'Tugas', genFailed: 'Gagal', genFailedMsg: 'Periksa log.',
+    gotoResume: 'Ke senarai', connLost: 'Sambungan terputus', connLostMsg: 'Sambungan terputus.',     gotoList: 'Ke senarai', reconnecting: 'Menyambung semula...',
+    ttAnchor: 'Digital Human',
+    ttImage: 'Imej Ringkas', imageSettings: 'Tetapan Imej',
+    imagePrompt: 'Penerangan Imej', imagePromptPlaceholder: 'Huraikan imej yang anda mahukan...',
+    imageSize: 'Saiz Imej', refImageHint: 'Pilihan. Muat naik untuk hasilkan variasi.',
+    imgGenerate: 'Hasilkan Imej', imgComplete: 'Imej dihasilkan!', generating: 'Menghasilkan...', enterImagePrompt: 'Sila masukkan penerangan imej',
+    anchorSettings: 'Tetapan Penyampai',
+    anchorPrompt: 'Penampilan Penyampai',
+    anchorPromptPlaceholder: 'Seorang penyampai berita profesional dalam sut, di studio berita moden...',
+    anchorRefImage: 'Imej Rujukan (Pilihan)',
+    anchorRefImageHint: 'Pilihan. Muat naik untuk memperhalus penampilan penyampai.',
+    scriptText: 'Teks Skrip',
+    scriptTextPlaceholder: 'Masukkan teks untuk dibaca oleh penyampai...',
+    resPortraitHD: 'Potret 9:16 (HD)',
+    subPositionHints: 'Petunjuk Kedudukan Sarikata',
+    subPositionHintsPlaceholder: 'Letakkan sarikata di bahagian bawah skrin, elakkan menutup muka penyampai',
+    typeAnchor: 'Penyampai',
+    audioSource: 'Sumber Audio',
+    audioPostStitch: 'Audio Pasca-cantum',
+    audioPostStitchDesc: 'Kualiti audio terkawal (suara, kelajuan), tetapi sukar padanan bibir',
+    audioModel: 'Audio Model',
+    audioModelDesc: 'Audio dikawal oleh model, kesan tidak dapat diramal',
+    aStepGenerateAnchor: 'Generasi Imej Penyampai',
+    aStepSplit: 'Pecah Skrip',
+    aStepClipPrompts: 'Hasilkan Penerangan',
+    aStepClipGen: 'Hasilkan Video Segmen',
+    aStepAudio: 'Generasi Audio',
+    aStepSubtitle: 'Generasi Sarikata',
+    aStepConcat: 'Gabung Video',
+    systemPrompt: 'Arahan Sistem',
+    systemPromptPlaceholder: 'Arahan tambahan untuk model (cth. gaya, kualiti). Tidak menjejaskan penerangan kandungan utama',
+  },
+  id: {
+    subtitle: 'Video AI, Satu Klik',
+    apiKeyTitle: 'API Key', apiKeyNotConfigured: 'Belum', apiKeyConfigured: 'Sudah',
+    apiKeyPlaceholder: 'Masukkan Agnes API Key', apiKeyMasked: 'Sudah (●●●)', save: 'Simpan',
+    clear: 'Hapus', clearConfirm: 'Yakin ingin menghapus API Key?', apiKeyFromEnv: 'Sudah (env)',
+    clearEnvHint: 'API Key diatur melalui variabel AGNES_API_KEY dan tidak dapat dihapus dari UI.',
+    workspaceTitle: 'Direktori Kerja', workspaceNone: 'Belum diatur', workspaceActive: 'Aktif', workspaceAdd: 'Tambah',
+    workspacePathPlaceholder: 'Klik "Telusuri" untuk memilih direktori', workspaceNamePlaceholder: 'Nama (opsional)',
+    workspaceActivate: 'Aktifkan', workspaceRemove: 'Hapus', workspaceActiveBadge: 'Saat ini',
+    workspaceCurrentActive: 'Ruang Kerja Aktif Saat Ini', workspaceBrowse: 'Telusuri…', workspaceDefault: 'Bawaan',
+    workspaceListTitle: 'Semua Ruang Kerja', workspaceListHint: 'Klik "Aktifkan" untuk mengganti direktori kerja saat ini',
+    workspaceRegressionHint: 'Ini ruang kerja khusus untuk uji regresi, dikunci oleh variabel lingkungan dan tidak dapat diubah dari UI.',
+    workspaceRemoveConfirm: 'Hapus direktori kerja ini dari daftar? (File di disk tidak dihapus)',
+    tabCreate: 'Tugas Baru', tabList: 'Daftar Tugas',
+    ttSimple: 'Gambar & Video', ttCreative: 'Video Kreatif', ttManuscript: 'Video Artikel',
+    subModeLabel: 'Jenis', subModeVideo: '🎬 Video', subModeImage: '🖼️ Gambar',
+    simpleSettings: 'Pengaturan Simpel', creativeSettings: 'Pengaturan Kreatif', manuscriptSettings: 'Pengaturan Artikel',
+    promptLabel: 'Deskripsi Video', promptPlaceholder: 'Jelaskan video yang diinginkan...',
+    genMode: 'Mode', modeT2v: 'Teks ke Video', modeI2v: 'Gambar ke Video', modeKeyframesSimple: 'Keyframe',
+    duration: 'Durasi', resolution: 'Resolusi',
+    resPortrait: 'Potret 9:16', resLandscape: 'Lanskap 16:9', resSquare: 'Persegi 1:1',
+    refImageSimple: 'Gambar Referensi', endFrameImage: 'Bingkai Akhir',
+    chooseImage: 'Pilih Gambar', notSelected: 'Belum dipilih',
+    advancedSettings: 'Pengaturan Lanjutan', optional: 'Opsional', seedPlaceholder: 'Kosong=acak', negativePlaceholder: 'Kecualikan elemen',
+    taskName: 'Nama Tugas', taskNamePlaceholder: 'Opsional',
+    ideaLabel: 'Ide', ideaPlaceholder: 'Jelaskan cerita Anda...',
+    userRequirement: 'Persyaratan', visualStyle: 'Gaya',
+    requirementDefault: '4 adegan, masing-masing 5 detik, kualitas sinematik', styleDefault: 'gaya realistis sinematik',
+    chainingMode: 'Rantai', modeKeyframes: 'keyframes', modeTi2vid: 'ti2vid', modeNone: 'none',
+    referenceImage: 'Gambar Referensi', refDescription: 'Semua adegan pakai gambar ini.',
+    customEndFrames: 'Bingkai Akhir', enableCustomEndFrames: 'Aktifkan',
+    genEndFramesFromRef: 'Hasilkan dari referensi (i2i)', endFrameDesc: 'Satu bingkai per adegan.',
+    scene_: 'Adegan', addEndFrame: '+ Tambah',
+    audioConfig: 'Audio & Subtitle', enableNarration: 'Narasi', voiceRole: 'Suara', speechRate: 'Kecepatan', rateNormal: 'Normal',
+    subtitleStyle: 'Subtitle', subFont: 'Font', subColor: 'Warna', subSize: 'Ukuran', subPosition: 'Posisi', posBottom: 'Bawah', posTop: 'Atas',
+    subStrokeColor: 'Warna Garis', subStrokeWidth: 'Lebar Garis', subBgColor: 'Warna Latar',
+    subStyleMode: 'Mode Gaya', subStyleFixed: 'Tetap', subStyleLLM: 'AI Pintar',
+    subStyleHints: 'Preferensi Gaya', subStyleHintsHint: 'Jelaskan pola perubahan gaya subtitle. AI akan menetapkan posisi, warna, dan ukuran untuk setiap subtitle.',
+    manuscriptText: 'Teks Artikel', manuscriptPlaceholder: 'Tempel artikel Anda...',
+    charCount: 'Karakter',
+    startGenerate: 'Mulai Hasilkan', submitting: 'Mengirim...', taskRunning: 'Berjalan...',
+    loading: 'Memuat...', noTasks: 'Tidak ada tugas', loadFailed: 'Gagal memuat',
+    progress: 'Kemajuan', stopTask: 'Hentikan',
+    sStepSubmit: 'Kirim', sStepVideoGen: 'Hasilkan Video',
+    cStepInit: 'Inisialisasi', cStepImageAnalysis: 'Analisis', cStepStory: 'Cerita',
+    cStepCharacterRef: 'Karakter', cStepScript: 'Skenario', cStepEndFramePrompts: 'Bingkai Akhir P',
+    cStepEndFrameGen: 'Bingkai Akhir', cStepVideoGen: 'Video', cStepAudio: 'Audio', cStepSubtitle: 'Sarikata', cStepConcat: 'Gabung',
+    mStepSplit: 'Pecah Teks', mStepScenePrompts: 'Prompt', mStepVideoGen: 'Video', mStepAudio: 'Audio', mStepSubtitle: 'Sarikata', mStepConcat: 'Gabung',
+    videoComplete: 'Video selesai!', taskComplete: 'Tugas selesai',
+    taskId: 'ID', dir: 'Direktori', idea_: 'Ide', sceneCount: 'Adegan', chainingMode_: 'Rantai',
+    artifact: 'Hasil', paragraphCount: 'Paragraf',
+    statusCompleted: 'Selesai', statusRunning: 'Berjalan', statusFailed: 'Gagal', statusPending: 'Menunggu', statusQueued: 'Antrian',
+    btnView: 'Lihat', btnViewProgress: 'Kemajuan', btnResume: 'Lanjutkan', btnStop: 'Henti',
+    sceneUnit: ' adegan', paraUnit: ' paragraf',
+    typeSimple: 'Simpel', typeCreative: 'Kreatif', typeManuscript: 'Artikel', typeImage: 'Gambar',
+    stopConfirm: 'Hentikan tugas?', stopConfirmById: 'Hentikan?',
+    stopped: 'Dihentikan', stoppedById: 'Dihentikan',
+    enterApiKey: 'Masukkan API Key', enterPrompt: 'Jelaskan video', enterIdea: 'Jelaskan ide', enterText: 'Masukkan teks',
+    taskRunningWarn: 'Tugas sedang berjalan atau antrian', failCreate: 'Gagal membuat', failResume: 'Gagal lanjut', failLoad: 'Gagal memuat', failStop: 'Gagal henti',
+    stopping: 'Menghentikan...', submitted: 'Tugas dikirim', resumed: 'Tugas dilanjutkan', watchLog: 'Periksa log konsol.',
+    task_: 'Tugas', genFailed: 'Gagal', genFailedMsg: 'Periksa log.',
+    gotoResume: 'Ke daftar', connLost: 'Koneksi terputus', connLostMsg: 'Koneksi terputus.',     gotoList: 'Ke daftar', reconnecting: 'Menyambung ulang...',
+    ttAnchor: 'Digital Human',
+    ttImage: 'Gambar Sederhana', imageSettings: 'Pengaturan Gambar',
+    imagePrompt: 'Deskripsi Gambar', imagePromptPlaceholder: 'Jelaskan gambar yang Anda inginkan...',
+    imageSize: 'Ukuran Gambar', refImageHint: 'Opsional. Unggah untuk menghasilkan variasi.',
+    imgGenerate: 'Hasilkan Gambar', imgComplete: 'Gambar selesai!', generating: 'Sedang menghasilkan...', enterImagePrompt: 'Silakan masukkan deskripsi gambar',
+    anchorSettings: 'Pengaturan Pembawa Acara',
+    anchorPrompt: 'Penampilan Pembawa Acara',
+    anchorPromptPlaceholder: 'Seorang pembawa berita profesional dalam setelan, di studio berita modern...',
+    anchorRefImage: 'Gambar Referensi (Opsional)',
+    anchorRefImageHint: 'Opsional. Unggah untuk menyesuaikan penampilan pembawa acara.',
+    scriptText: 'Teks Naskah',
+    scriptTextPlaceholder: 'Masukkan naskah untuk dibacakan pembawa acara...',
+    resPortraitHD: 'Potret 9:16 (HD)',
+    subPositionHints: 'Petunjuk Posisi Subtitle',
+    subPositionHintsPlaceholder: 'Tempatkan subtitle di sepertiga bawah layar, hindari menutupi wajah pembawa acara',
+    typeAnchor: 'Pembawa Acara',
+    audioSource: 'Sumber Audio',
+    audioPostStitch: 'Audio Pasca-gabung',
+    audioPostStitchDesc: 'Kualitas audio terkontrol (suara, kecepatan), namun sulit mencocokkan gerakan bibir',
+    audioModel: 'Audio Model',
+    audioModelDesc: 'Audio dikendalikan model, efek tidak dapat diprediksi',
+    aStepGenerateAnchor: 'Hasilkan Gambar Pembawa',
+    aStepSplit: 'Pecah Skrip',
+    aStepClipPrompts: 'Hasilkan Keterangan',
+    aStepClipGen: 'Hasilkan Video Segmen',
+    aStepAudio: 'Hasilkan Audio',
+    aStepSubtitle: 'Hasilkan Subtitle',
+    aStepConcat: 'Gabung Video',
+    systemPrompt: 'Prompt Sistem',
+    systemPromptPlaceholder: 'Instruksi tambahan untuk model (mis. gaya, kualitas). Tidak mempengaruhi subjek deskripsi konten',
+  },
+};
+
+let currentLang = 'zh';
+
+function t(key) {
+  let val = (T[currentLang] && T[currentLang][key]);
+  if (val === undefined) val = (T['zh'] && T['zh'][key]) || key;
+  return val;
+}
+
+// 转义动态文本，防止 innerHTML 注入导致的存储型 XSS。
+// 用法：把所有用户可控字段（idea/prompt/manuscript_text/task_id 等）拼进 HTML 前先转义。
+function escapeHtml(s) {
+  if (s === null || s === undefined) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// 用于嵌入 onclick="fn('...')" 这类属性内的 JS 字符串字面量。
+// 除 HTML 转义外，额外转义单引号和反斜杠，防止闭合引号注入。
+function escapeAttr(s) {
+  if (s === null || s === undefined) return '';
+  return String(s)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;');
+}
+
+function applyLanguage(lang) {
+  currentLang = lang || 'zh';
+  try { localStorage.setItem('lang', currentLang); } catch(e) {}
+  document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : currentLang;
+  document.getElementById('lang-selector').value = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    el.textContent = t(key);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  // 更新"用户要求"和"视觉风格"默认值（仅在用户未修改时）
+  const updateDefault = (inputId, i18nKey) => {
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    const allDefaults = new Set(Object.values(T).map(l => l[i18nKey]).filter(Boolean));
+    if (allDefaults.has(el.value) || el.value === '') {
+      el.value = t(i18nKey);
+    }
+  };
+  updateDefault('c_requirement', 'requirementDefault');
+  updateDefault('c_style', 'styleDefault');
+}
+
+function switchLang(lang) { applyLanguage(lang); }
+
+// ═══════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════
+
+let currentTaskId = null;
+let currentDirName = null;
+let ws = null;
+let isTaskRunning = false;
+let taskListTimer = null;
+let currentTaskType = 'creative'; // active task type tab
+
+// Step definitions per task type
+const STEPS = {
+  simple: [
+    { key: 'submit', labelKey: 'sStepSubmit' },
+    { key: 'video_gen', labelKey: 'sStepVideoGen' },
+  ],
+  creative: [
+    { key: 'init', labelKey: 'cStepInit' },
+    { key: 'image_analysis', labelKey: 'cStepImageAnalysis' },
+    { key: 'story', labelKey: 'cStepStory' },
+    { key: 'character_ref', labelKey: 'cStepCharacterRef' },
+    { key: 'script', labelKey: 'cStepScript' },
+    { key: 'end_frame_prompts', labelKey: 'cStepEndFramePrompts' },
+    { key: 'end_frame_gen', labelKey: 'cStepEndFrameGen' },
+    { key: 'video_gen', labelKey: 'cStepVideoGen' },
+    { key: 'audio', labelKey: 'cStepAudio' },
+    { key: 'subtitle', labelKey: 'cStepSubtitle' },
+    { key: 'concatenate', labelKey: 'cStepConcat' },
+  ],
+  manuscript: [
+    { key: 'split_text', labelKey: 'mStepSplit' },
+    { key: 'scene_prompts', labelKey: 'mStepScenePrompts' },
+    { key: 'video_gen', labelKey: 'mStepVideoGen' },
+    { key: 'audio', labelKey: 'mStepAudio' },
+    { key: 'subtitle', labelKey: 'mStepSubtitle' },
+    { key: 'concatenate', labelKey: 'mStepConcat' },
+  ],
+  anchor: [
+    { key: 'generate_anchor', labelKey: 'aStepGenerateAnchor' },
+    { key: 'split_text', labelKey: 'aStepSplit' },
+    { key: 'clip_prompts', labelKey: 'aStepClipPrompts' },
+    { key: 'clip_gen', labelKey: 'aStepClipGen' },
+    { key: 'audio', labelKey: 'aStepAudio' },
+    { key: 'subtitle', labelKey: 'aStepSubtitle' },
+    { key: 'concatenate', labelKey: 'aStepConcat' },
+  ],
+};
+
+// ═══════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════
+
+(async function init() {
+  try { currentLang = localStorage.getItem('lang') || 'zh'; } catch(e) { currentLang = 'zh'; }
+  applyLanguage(currentLang);
+
+  try {
+    const r = await fetch('/api/config');
+    const d = await r.json();
+    if (d.api_key_count && d.api_key_count > 0) {
+      setApiKeyConfiguredUI(d.source, d.can_clear, d.api_key_count);
+    }
+    renderWorkspaces(d.workspaces || [], d.active_workspace || '', d.working_dir_source || 'config');
+  } catch(e) {}
+
+  // Character count for manuscript
+  document.getElementById('m_text').addEventListener('input', function() {
+    document.getElementById('m_char_count').textContent = this.value.length;
+  });
+
+  autoReconnectRunningTask();
+})();
+
+// ═══════════════════════════════════════════════════
+// Toast
+// ═══════════════════════════════════════════════════
+
+function showToast(msg, duration = 2500) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-xl text-sm font-medium shadow-lg transition-all duration-300 opacity-0 translate-y-4 z-50';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.className = el.className.replace(/opacity-0 translate-y-4/, 'opacity-100 translate-y-0');
+  el.className = el.className.replace(/bg-\S+ text-\S+/, '');
+  el.className += ' bg-yellow-600 text-white';
+  clearTimeout(el._timeout);
+  el._timeout = setTimeout(() => {
+    el.className = el.className.replace(/opacity-100 translate-y-0/, 'opacity-0 translate-y-4');
+  }, duration);
+}
+
+// ═══════════════════════════════════════════════════
+// Main Tabs (Create / List)
+// ═══════════════════════════════════════════════════
+
+function switchMainTab(tab) {
+  document.querySelectorAll('.mtab-btn').forEach(b => {
+    b.className = b.className.replace(/tab-active/, 'tab-inactive');
+  });
+  document.getElementById('mtab-' + tab).className = document.getElementById('mtab-' + tab).className.replace(/tab-inactive/, 'tab-active');
+  document.getElementById('panel-create').classList.toggle('hidden', tab !== 'create');
+  document.getElementById('panel-list').classList.toggle('hidden', tab !== 'list');
+  if (tab === 'list') {
+    loadTaskList();
+    if (!taskListTimer) taskListTimer = setInterval(loadTaskList, 5000);
+  } else {
+    if (taskListTimer) { clearInterval(taskListTimer); taskListTimer = null; }
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Task Type Tabs
+// ═══════════════════════════════════════════════════
+
+function switchTaskType(type) {
+  currentTaskType = type;
+  document.querySelectorAll('.ttype-btn').forEach(b => {
+    b.className = b.className.replace(/tab-active/, 'tab-inactive');
+  });
+  document.getElementById('ttype-' + type).className = document.getElementById('ttype-' + type).className.replace(/tab-inactive/, 'tab-active');
+
+  ['simple', 'creative', 'manuscript', 'anchor'].forEach(t => {
+    document.getElementById('form-' + t).classList.toggle('hidden', t !== type);
+  });
+}
+
+function switchSimpleSubMode() {
+  const mode = document.getElementById('simple_sub_mode').value;
+  document.getElementById('form-simple-video').classList.toggle('hidden', mode !== 'video');
+  document.getElementById('form-simple-image').classList.toggle('hidden', mode !== 'image');
+}
+
+// ═══════════════════════════════════════════════════
+// UI Helpers
+// ═══════════════════════════════════════════════════
+
+function toggleCollapse(id) {
+  const el = document.getElementById(id);
+  const arrow = document.getElementById(id + '-arrow');
+  if (el.classList.contains('hidden')) {
+    el.classList.remove('hidden');
+    if (arrow) arrow.textContent = '▼';
+  } else {
+    el.classList.add('hidden');
+    if (arrow) arrow.textContent = '▶';
+  }
+}
+
+function toggleSubStyleMode(prefix) {
+  const mode = document.getElementById(prefix + '_sub_style_mode').value;
+  document.getElementById(prefix + '_sub_fixed_controls').classList.toggle('hidden', mode !== 'fixed');
+  document.getElementById(prefix + '_sub_llm_controls').classList.toggle('hidden', mode !== 'llm');
+}
+
+function onSimpleModeChange() {
+  const mode = document.getElementById('s_mode').value;
+  document.getElementById('s_ref_section').classList.toggle('hidden', mode === 't2v');
+  document.getElementById('s_end_section').classList.toggle('hidden', mode !== 'keyframes');
+}
+
+function updateLabel(inputId, labelId) {
+  const f = document.getElementById(inputId).files[0];
+  document.getElementById(labelId).textContent = f ? f.name : t('notSelected');
+}
+
+function parseResolution(val) {
+  const [w, h] = val.split('x').map(Number);
+  return { width: w, height: h };
+}
+
+// Creative end frames
+function toggleCEndFrames() {
+  const on = document.getElementById('c_use_end_frames').checked;
+  document.getElementById('c-end-frames-container').classList.toggle('hidden', !on);
+  if (!on) document.getElementById('c_gen_end_from_ref').checked = false;
+}
+
+function toggleCEndFrameMode() {
+  const on = document.getElementById('c_gen_end_from_ref').checked;
+  if (on) {
+    document.getElementById('c_use_end_frames').checked = false;
+    document.getElementById('c-end-frames-container').classList.add('hidden');
+  }
+}
+
+function addCEndFrameInput() {
+  const container = document.getElementById('c-end-frame-inputs');
+  const idx = container.children.length + 1;
+  const div = document.createElement('div');
+  div.className = 'flex items-center gap-3 mb-2';
+  div.innerHTML = `<span class="text-xs text-gray-500 w-16">${t('scene_')} ${idx}</span><input type="file" accept="image/*" class="end-frame-file flex-1 text-sm text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-gray-700 file:text-gray-200 hover:file:bg-gray-600">`;
+  container.appendChild(div);
+}
+
+// ═══════════════════════════════════════════════════
+// Submit Functions
+// ═══════════════════════════════════════════════════
+
+function setRunning(taskId) {
+  isTaskRunning = true;
+  currentTaskId = taskId;
+  // 不再禁用提交按钮，支持并发提交多个任务（服务端自动排队）
+}
+
+function clearRunning() {
+  isTaskRunning = false;
+  currentTaskId = null;
+  // 恢复提交按钮
+  ['btn-simple', 'btn-creative', 'btn-manuscript', 'btn-anchor'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) { btn.disabled = false; btn.textContent = t('startGenerate'); }
+  });
+  document.getElementById('btn-stop').classList.add('hidden');
+}
+
+async function submitSimple() {
+  const prompt = document.getElementById('s_prompt').value.trim();
+  if (!prompt) return alert(t('enterPrompt'));
+
+  const btn = document.getElementById('btn-simple');
+  btn.disabled = true; btn.textContent = t('submitting');
+
+  const form = new FormData();
+  form.append('prompt', prompt);
+  form.append('mode', document.getElementById('s_mode').value);
+  form.append('duration', document.getElementById('s_duration').value);
+  const res = parseResolution(document.getElementById('s_resolution').value);
+  form.append('video_width', res.width);
+  form.append('video_height', res.height);
+  const seed = document.getElementById('s_seed').value;
+  if (seed) form.append('seed', seed);
+  const neg = document.getElementById('s_negative').value;
+  if (neg) form.append('negative_prompt', neg);
+  const sp = document.getElementById('s_system').value.trim();
+  if (sp) form.append('system_prompt', sp);
+
+  const refFile = document.getElementById('s_ref_image').files[0];
+  if (refFile) form.append('reference_image', refFile);
+  const endFile = document.getElementById('s_end_image').files[0];
+  if (endFile) form.append('end_frame_image', endFile);
+
+  try {
+    const r = await fetch('/api/tasks/simple', { method: 'POST', body: form });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failCreate'));
+    currentTaskType = 'simple';
+    setRunning(d.task_id);
+    currentDirName = d.dir_name;
+    showProgress(d.task_id, d.dir_name);
+    connectWS(d.task_id);
+    showToast(t('submitted'), 5000);
+  } catch(e) {
+    alert(t('failCreate') + ': ' + e.message);
+    btn.disabled = false; btn.textContent = t('startGenerate');
+  }
+}
+
+async function submitCreative() {
+  const idea = document.getElementById('c_idea').value.trim();
+  if (!idea) return alert(t('enterIdea'));
+
+  const btn = document.getElementById('btn-creative');
+  btn.disabled = true; btn.textContent = t('submitting');
+
+  const form = new FormData();
+  form.append('idea', idea);
+  form.append('creative_name', document.getElementById('c_name').value.trim());
+  form.append('user_requirement', document.getElementById('c_requirement').value);
+  form.append('style', document.getElementById('c_style').value);
+  form.append('chaining_mode', document.getElementById('c_chaining').value);
+  const res = parseResolution(document.getElementById('c_resolution').value);
+  form.append('video_width', res.width);
+  form.append('video_height', res.height);
+  form.append('use_custom_end_frames', document.getElementById('c_use_end_frames').checked);
+  form.append('generate_end_frames_from_ref', document.getElementById('c_gen_end_from_ref').checked);
+
+  const refFile = document.getElementById('c_ref_image').files[0];
+  if (refFile) form.append('reference_image', refFile);
+
+  // P3: 收集自定义尾帧文件（addCEndFrameInput 创建的所有 file input）
+  if (document.getElementById('c_use_end_frames').checked) {
+    document.querySelectorAll('#c-end-frame-inputs .end-frame-file').forEach(input => {
+      if (input.files[0]) form.append('end_frame_images', input.files[0]);
+    });
+  }
+
+  // Audio config
+  form.append('audio_enabled', document.getElementById('c_audio_enabled').checked);
+  form.append('audio_voice', document.getElementById('c_voice').value);
+  form.append('audio_rate', document.getElementById('c_rate').value);
+  // Subtitle config (v3.0 independent)
+  form.append('subtitle_enabled', document.getElementById('c_subtitle_enabled').checked);
+  form.append('subtitle_style_mode', document.getElementById('c_sub_style_mode').value);
+  form.append('subtitle_style_hints', document.getElementById('c_sub_style_hints').value);
+  form.append('subtitle_font', document.getElementById('c_sub_font').value);
+  form.append('subtitle_color', document.getElementById('c_sub_color').value);
+  form.append('subtitle_fontsize', document.getElementById('c_sub_fontsize').value);
+  form.append('subtitle_position', document.getElementById('c_sub_position').value);
+  form.append('subtitle_stroke_color', document.getElementById('c_sub_stroke_color').value);
+  form.append('subtitle_stroke_width', document.getElementById('c_sub_stroke_width').value);
+  form.append('subtitle_bg_color', document.getElementById('c_sub_bg_color').value);
+
+  try {
+    const r = await fetch('/api/tasks/creative', { method: 'POST', body: form });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failCreate'));
+    currentTaskType = 'creative';
+    setRunning(d.task_id);
+    currentDirName = d.dir_name;
+    showProgress(d.task_id, d.dir_name);
+    connectWS(d.task_id);
+    showToast(t('submitted'), 5000);
+  } catch(e) {
+    alert(t('failCreate') + ': ' + e.message);
+    btn.disabled = false; btn.textContent = t('startGenerate');
+  }
+}
+
+async function submitManuscript() {
+  const text = document.getElementById('m_text').value.trim();
+  if (!text) return alert(t('enterText'));
+
+  const btn = document.getElementById('btn-manuscript');
+  btn.disabled = true; btn.textContent = t('submitting');
+
+  const form = new FormData();
+  form.append('manuscript_text', text);
+  form.append('creative_name', document.getElementById('m_name').value.trim());
+  const res = parseResolution(document.getElementById('m_resolution').value);
+  form.append('video_width', res.width);
+  form.append('video_height', res.height);
+
+  // Audio config
+  form.append('audio_enabled', document.getElementById('m_audio_enabled').checked);
+  form.append('audio_voice', document.getElementById('m_voice').value);
+  form.append('audio_rate', document.getElementById('m_rate').value);
+  // Subtitle config (v3.0 independent)
+  form.append('subtitle_enabled', document.getElementById('m_subtitle_enabled').checked);
+  form.append('subtitle_style_mode', document.getElementById('m_sub_style_mode').value);
+  form.append('subtitle_style_hints', document.getElementById('m_sub_style_hints').value);
+  form.append('subtitle_font', document.getElementById('m_sub_font').value);
+  form.append('subtitle_color', document.getElementById('m_sub_color').value);
+  form.append('subtitle_fontsize', document.getElementById('m_sub_fontsize').value);
+  form.append('subtitle_position', document.getElementById('m_sub_position').value);
+  form.append('subtitle_stroke_color', document.getElementById('m_sub_stroke_color').value);
+  form.append('subtitle_stroke_width', document.getElementById('m_sub_stroke_width').value);
+  form.append('subtitle_bg_color', document.getElementById('m_sub_bg_color').value);
+
+  try {
+    const r = await fetch('/api/tasks/manuscript', { method: 'POST', body: form });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failCreate'));
+    currentTaskType = 'manuscript';
+    setRunning(d.task_id);
+    currentDirName = d.dir_name;
+    showProgress(d.task_id, d.dir_name);
+    connectWS(d.task_id);
+    showToast(t('submitted'), 5000);
+  } catch(e) {
+    alert(t('failCreate') + ': ' + e.message);
+    btn.disabled = false; btn.textContent = t('startGenerate');
+  }
+}
+
+async function submitAnchor() {
+  const script = document.getElementById('a_script').value.trim();
+  if (!script) return alert(t('enterText'));
+
+  const btn = document.getElementById('btn-anchor');
+  btn.disabled = true; btn.textContent = t('submitting');
+
+  const form = new FormData();
+  form.append('script_text', script);
+  const prompt = document.getElementById('a_prompt').value.trim();
+  if (prompt) form.append('anchor_prompt', prompt);
+  const res = parseResolution(document.getElementById('a_resolution').value);
+  form.append('video_width', res.width);
+  form.append('video_height', res.height);
+
+  const refFile = document.getElementById('a_ref_image').files[0];
+  if (refFile) form.append('anchor_reference_image', refFile);
+
+  // Audio source
+  const audioSource = document.querySelector('input[name="a_audio_source"]:checked');
+  form.append('audio_source', audioSource ? audioSource.value : 'post_stitch');
+  // Audio config
+  form.append('audio_enabled', document.getElementById('a_audio_enabled').checked);
+  form.append('audio_voice', document.getElementById('a_voice').value);
+  form.append('audio_rate', document.getElementById('a_rate').value);
+  // Subtitle config
+  form.append('subtitle_enabled', document.getElementById('a_subtitle_enabled').checked);
+  form.append('subtitle_style_mode', document.getElementById('a_sub_style_mode').value);
+  form.append('subtitle_style_hints', document.getElementById('a_sub_style_hints').value);
+  form.append('subtitle_font', document.getElementById('a_sub_font').value);
+  form.append('subtitle_color', document.getElementById('a_sub_color').value);
+  form.append('subtitle_fontsize', document.getElementById('a_sub_fontsize').value);
+  form.append('subtitle_position', document.getElementById('a_sub_position').value);
+  form.append('subtitle_stroke_color', document.getElementById('a_sub_stroke_color').value);
+  form.append('subtitle_stroke_width', document.getElementById('a_sub_stroke_width').value);
+  form.append('subtitle_bg_color', document.getElementById('a_sub_bg_color').value);
+
+  try {
+    const r = await fetch('/api/tasks/anchor', { method: 'POST', body: form });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failCreate'));
+    currentTaskType = 'anchor';
+    setRunning(d.task_id);
+    currentDirName = d.dir_name;
+    showProgress(d.task_id, d.dir_name);
+    connectWS(d.task_id);
+    showToast(t('submitted'), 5000);
+  } catch(e) {
+    alert(t('failCreate') + ': ' + e.message);
+    btn.disabled = false; btn.textContent = t('startGenerate');
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Simple Image
+// ═══════════════════════════════════════════════════
+
+async function submitImage() {
+  const prompt = document.getElementById('i_prompt').value.trim();
+  if (!prompt) return alert(t('enterImagePrompt'));
+
+  const btn = document.getElementById('btn-image');
+  btn.disabled = true; btn.textContent = t('generating');
+  document.getElementById('image-result').classList.add('hidden');
+
+  const form = new FormData();
+  form.append('prompt', prompt);
+  form.append('size', document.getElementById('i_size').value);
+  const neg = document.getElementById('i_negative').value;
+  if (neg) form.append('negative_prompt', neg);
+  const sp = document.getElementById('i_system').value.trim();
+  if (sp) form.append('system_prompt', sp);
+  const refFile = document.getElementById('i_ref_image').files[0];
+  if (refFile) form.append('reference_image', refFile);
+
+  try {
+    const r = await fetch('/api/image/generate', { method: 'POST', body: form });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failCreate'));
+
+    document.getElementById('result-image').src = '/api/image/' + d.task_id;
+    document.getElementById('image-result').classList.remove('hidden');
+    showToast(t('imgComplete'), 5000);
+  } catch(e) {
+    alert(t('failCreate') + ': ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = t('imgGenerate');
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Progress
+// ═══════════════════════════════════════════════════
+
+function getStepsForType(taskType) {
+  return STEPS[taskType] || STEPS.creative;
+}
+
+function showProgress(taskId, dirName) {
+  const panel = document.getElementById('progress-panel');
+  panel.classList.remove('hidden');
+  document.getElementById('result-area').classList.add('hidden');
+  document.getElementById('btn-stop').classList.remove('hidden');
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('progress-pct').textContent = '0%';
+
+  const steps = getStepsForType(currentTaskType);
+  document.getElementById('steps-container').innerHTML = steps.map(s => `
+    <div class="step-item flex items-center gap-3 text-sm" data-step="${s.key}">
+      <span class="step-icon w-5 h-5 flex items-center justify-center rounded-full bg-gray-800 text-xs">○</span>
+      <span class="step-label text-gray-500">${t(s.labelKey)}</span>
+    </div>
+  `).join('');
+
+  const dirInfo = dirName ? `<br><span class="text-gray-600 text-xs">${t('dir')}: <span class="font-mono">${dirName}</span></span>` : '';
+  document.getElementById('progress-message').innerHTML = `<span class="text-yellow-400">${t('watchLog')}</span><br><span class="text-gray-500">${t('task_')}: ${taskId}</span>${dirInfo}`;
+}
+
+let _wsRetryCount = 0;
+const _WS_MAX_RETRIES = 5;
+
+function connectWS(taskId) {
+  if (ws) { ws.close(); ws = null; }
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + location.host + '/ws/' + taskId);
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type !== 'progress') return;
+
+    const step = msg.step;
+    const pct = Math.round(msg.progress * 100);
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('progress-pct').textContent = pct + '%';
+    document.getElementById('progress-message').textContent = msg.message;
+
+    const stepEl = document.querySelector(`.step-item[data-step="${step}"]`);
+    if (stepEl) {
+      const icon = stepEl.querySelector('.step-icon');
+      const label = stepEl.querySelector('.step-label');
+      if (msg.status === 'running') {
+        icon.textContent = '◉';
+        icon.className = 'step-icon w-5 h-5 flex items-center justify-center rounded-full bg-blue-900 text-blue-300 text-xs animate-pulse-dot';
+        label.className = 'step-label text-blue-300';
+      } else if (msg.status === 'completed') {
+        icon.textContent = '✓';
+        icon.className = 'step-icon w-5 h-5 flex items-center justify-center rounded-full bg-green-900 text-green-300 text-xs';
+        label.className = 'step-label text-green-400';
+      } else if (msg.status === 'failed') {
+        icon.textContent = '✗';
+        icon.className = 'step-icon w-5 h-5 flex items-center justify-center rounded-full bg-red-900 text-red-300 text-xs';
+        label.className = 'step-label text-red-400';
+      }
+    }
+
+    // Mark all prior steps as completed when a step is running
+    if (msg.status === 'running') {
+      const steps = getStepsForType(currentTaskType);
+      const idx = steps.findIndex(s => s.key === step);
+      if (idx > 0) {
+        for (let i = 0; i < idx; i++) {
+          const el = document.querySelector(`.step-item[data-step="${steps[i].key}"]`);
+          if (el) {
+            el.querySelector('.step-icon').textContent = '✓';
+            el.querySelector('.step-icon').className = 'step-icon w-5 h-5 flex items-center justify-center rounded-full bg-green-900 text-green-300 text-xs';
+            el.querySelector('.step-label').className = 'step-label text-green-400';
+          }
+        }
+      }
+    }
+
+    if (step === 'done' && msg.status === 'completed') {
+      showResult(msg.data && msg.data.final_video);
+      clearRunning();
+    }
+
+    if (step === 'error') {
+      clearRunning();
+      document.getElementById('progress-message').innerHTML = `
+        <div class="p-4 bg-red-950 border border-red-800 rounded-lg space-y-2">
+          <p class="text-red-400 font-medium">${t('genFailed')}</p>
+          <p class="text-gray-400 text-xs">${msg.message || t('genFailedMsg')}</p>
+          <button onclick="switchMainTab('list')" class="mt-1 text-xs px-3 py-1.5 bg-red-800 hover:bg-red-700 text-red-100 rounded-lg transition">${t('gotoResume')}</button>
+        </div>`;
+    }
+  };
+
+  ws.onclose = (e) => {
+    ws = null;
+    // L8: 正常关闭 (1000) 或任务已完成，不重连
+    if (e.code === 1000 || !isTaskRunning) return;
+    // L8: 指数退避重连，最多 5 次
+    if (_wsRetryCount < _WS_MAX_RETRIES) {
+      _wsRetryCount++;
+      const delay = Math.min(1000 * Math.pow(2, _wsRetryCount - 1), 16000);
+      document.getElementById('progress-message').textContent = t('reconnecting') + ` (${_wsRetryCount}/${_WS_MAX_RETRIES})`;
+      setTimeout(() => { if (isTaskRunning && !ws) connectWS(taskId); }, delay);
+    } else {
+      clearRunning();
+      document.getElementById('progress-message').innerHTML = `
+        <div class="p-4 bg-yellow-950 border border-yellow-800 rounded-lg space-y-2">
+          <p class="text-yellow-400 font-medium">${t('connLost')}</p>
+          <p class="text-gray-400 text-xs">${t('connLostMsg')}</p>
+          <button onclick="switchMainTab('list')" class="mt-1 text-xs px-3 py-1.5 bg-yellow-800 hover:bg-yellow-700 text-yellow-100 rounded-lg transition">${t('gotoList')}</button>
+        </div>`;
+    }
+  };
+
+  ws.onopen = () => {
+    _wsRetryCount = 0;  // 连接成功后重置重试计数
+  };
+
+  ws.onerror = (e) => {
+    // L8: onerror 仅记录，重连由 onclose 处理
+    if (isTaskRunning) {
+      document.getElementById('progress-message').textContent = t('reconnecting');
+    }
+  };
+}
+
+function showResult(videoPath) {
+  document.getElementById('result-area').classList.remove('hidden');
+  if (videoPath && currentTaskId) {
+    document.getElementById('result-video').src = '/api/video/' + currentTaskId;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Auto-reconnect
+// ═══════════════════════════════════════════════════
+
+async function autoReconnectRunningTask() {
+  try {
+    const r = await fetch('/api/tasks');
+    const d = await r.json();
+    const running = (d.tasks || []).find(t => t.status === 'running' || t.status === 'queued');
+    if (running) {
+      currentTaskType = running.task_type || 'creative';
+      setRunning(running.task_id);
+      currentDirName = running.dir_name || running.task_id;
+      showProgress(running.task_id, currentDirName);
+      connectWS(running.task_id);
+      restoreProgressFromTask(running.task_id);
+    }
+  } catch(e) {}
+}
+
+async function restoreProgressFromTask(taskId) {
+  try {
+    const r = await fetch('/api/tasks/' + taskId);
+    const state = await r.json();
+    currentDirName = state.dir_name || taskId;
+    currentTaskType = state.task_type || 'creative';
+
+    const steps = getStepsForType(currentTaskType);
+    document.getElementById('steps-container').innerHTML = steps.map(s => `
+      <div class="step-item flex items-center gap-3 text-sm" data-step="${s.key}">
+        <span class="step-icon w-5 h-5 flex items-center justify-center rounded-full bg-gray-800 text-xs">○</span>
+        <span class="step-label text-gray-500">${t(s.labelKey)}</span>
+      </div>
+    `).join('');
+
+    if (state.status === 'completed') {
+      document.getElementById('progress-bar').style.width = '100%';
+      document.getElementById('progress-pct').textContent = '100%';
+      steps.forEach(s => markStepCompleted(s.key));
+      showResult(state.final_video_file);
+    }
+  } catch(e) {}
+}
+
+function markStepCompleted(stepKey) {
+  const el = document.querySelector(`.step-item[data-step="${stepKey}"]`);
+  if (el) {
+    el.querySelector('.step-icon').textContent = '✓';
+    el.querySelector('.step-icon').className = 'step-icon w-5 h-5 flex items-center justify-center rounded-full bg-green-900 text-green-300 text-xs';
+    el.querySelector('.step-label').className = 'step-label text-green-400';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Task List
+// ═══════════════════════════════════════════════════
+
+async function loadTaskList() {
+  const container = document.getElementById('task-list-container');
+  try {
+    const r = await fetch('/api/tasks');
+    const d = await r.json();
+    const tasks = d.tasks || [];
+    if (!tasks.length) {
+      container.innerHTML = '<p class="text-gray-500 text-sm">' + t('noTasks') + '</p>';
+      return;
+    }
+    container.innerHTML = tasks.map(task => {
+      const statusColors = { completed: 'text-green-400', running: 'text-yellow-400', failed: 'text-red-400', pending: 'text-gray-400', queued: 'text-cyan-400' };
+      const statusLabels = { completed: t('statusCompleted'), running: t('statusRunning'), failed: t('statusFailed'), pending: t('statusPending'), queued: t('statusQueued') };
+      const typeLabels = { simple: t('typeSimple'), creative: t('typeCreative'), manuscript: t('typeManuscript'), anchor: t('typeAnchor'), image: t('typeImage') };
+      const typeColors = { simple: 'bg-blue-900 text-blue-300', creative: 'bg-blue-900 text-blue-300', manuscript: 'bg-orange-900 text-orange-300', anchor: 'bg-amber-900 text-amber-300' };
+      const isCompleted = task.status === 'completed';
+      const isRunning = task.status === 'running' || task.status === 'queued';
+      const btnLabel = isCompleted ? t('btnView') : (isRunning ? t('btnViewProgress') : t('btnResume'));
+      const tidAttr = escapeAttr(task.task_id);
+      const btnAction = isCompleted ? `viewTask('${tidAttr}')` : (isRunning ? `viewRunningTask('${tidAttr}')` : `resumeTask('${tidAttr}')`);
+      const stopBtn = isRunning ? `<button onclick="stopTaskById('${tidAttr}')" class="text-xs px-3 py-1.5 bg-red-700 hover:bg-red-600 text-red-100 rounded-lg transition">${t('btnStop')}</button>` : '';
+      const typeBadge = `<span class="text-xs px-2 py-0.5 rounded-full ${typeColors[task.task_type] || 'bg-gray-800 text-gray-400'}">${escapeHtml(typeLabels[task.task_type] || task.task_type)}</span>`;
+      const desc = task.idea || task.prompt || (task.manuscript_text || '').substring(0, 80) || (task.script_text || '').substring(0, 80);
+      const extra = task.scene_count ? ` · ${task.scene_count}${t('sceneUnit')}` : (task.paragraph_count ? ` · ${task.paragraph_count}${t('paraUnit')}` : '');
+      return `<div class="glass-card rounded-xl p-4 flex items-center justify-between">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-1">${typeBadge}<p class="text-sm font-medium truncate">${escapeHtml(task.creative_name || task.task_id)}</p></div>
+          <p class="text-xs text-gray-500 mt-0.5">${escapeHtml(task.task_id)}${extra}</p>
+          ${desc ? `<p class="text-xs text-gray-600 mt-1 truncate max-w-xs">${escapeHtml(desc)}</p>` : ''}
+        </div>
+        <div class="flex items-center gap-3 ml-3">
+          <span class="text-xs ${statusColors[task.status] || 'text-gray-400'}">${statusLabels[task.status] || task.status}</span>
+          <button onclick="${btnAction}" class="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg transition">${btnLabel}</button>
+          ${stopBtn}
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    container.innerHTML = '<p class="text-red-400 text-sm">' + t('loadFailed') + '</p>';
+  }
+}
+
+async function viewTask(taskId) {
+  try {
+    const r = await fetch('/api/tasks/' + taskId);
+    const state = await r.json();
+    currentTaskType = state.task_type || 'creative';
+    showTaskDetail(taskId, state);
+  } catch(e) { alert(t('failLoad') + ': ' + e.message); }
+}
+
+async function viewRunningTask(taskId) {
+  try {
+    const r = await fetch('/api/tasks/' + taskId);
+    const state = await r.json();
+    currentTaskType = state.task_type || 'creative';
+  } catch(e) { currentTaskType = 'creative'; }
+  setRunning(taskId);
+  showProgress(taskId, null);
+  connectWS(taskId);
+  restoreProgressFromTask(taskId);
+}
+
+async function resumeTask(taskId) {
+  try {
+    const r = await fetch('/api/tasks/' + taskId + '/resume', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failResume'));
+    // Determine task type from detail
+    try {
+      const sr = await fetch('/api/tasks/' + taskId);
+      const st = await sr.json();
+      currentTaskType = st.task_type || 'creative';
+    } catch(e) { currentTaskType = 'creative'; }
+    setRunning(taskId);
+    currentDirName = d.dir_name;
+    showProgress(taskId, d.dir_name);
+    connectWS(taskId);
+    restoreProgressFromTask(taskId);
+    showToast(t('resumed'), 5000);
+  } catch(e) { alert(t('failResume') + ': ' + e.message); }
+}
+
+// ═══════════════════════════════════════════════════
+// Stop
+// ═══════════════════════════════════════════════════
+
+async function stopTask() {
+  if (!currentTaskId) return;
+  if (!confirm(t('stopConfirm'))) return;
+  const btn = document.getElementById('btn-stop');
+  btn.disabled = true; btn.textContent = t('stopping');
+  try {
+    const r = await fetch('/api/tasks/' + currentTaskId + '/stop', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failStop'));
+    showToast(t('stopped'), 4000);
+  } catch(e) {
+    alert(t('failStop') + ': ' + e.message);
+    btn.disabled = false; btn.textContent = t('stopTask');
+  }
+}
+
+async function stopTaskById(taskId) {
+  if (!confirm(t('stopConfirmById'))) return;
+  try {
+    const r = await fetch('/api/tasks/' + taskId + '/stop', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.detail || t('failStop'));
+    showToast(t('stoppedById'), 3000);
+    loadTaskList();
+  } catch(e) { alert(t('failStop') + ': ' + e.message); }
+}
+
+// ═══════════════════════════════════════════════════
+// Task Detail
+// ═══════════════════════════════════════════════════
+
+function showTaskDetail(taskId, state) {
+  const panel = document.getElementById('progress-panel');
+  panel.classList.remove('hidden');
+  document.getElementById('result-area').classList.add('hidden');
+
+  const taskType = state.task_type || 'creative';
+  const steps = getStepsForType(taskType);
+
+  // Map step keys to state fields for creative
+  const creativeStepMap = {
+    image_analysis: 'step_image_analysis', story: 'step_story',
+    character_ref: 'step_character_ref', script: 'step_script',
+    end_frame_prompts: 'step_end_frame_prompts', end_frame_gen: 'step_end_frame_generation',
+    video_gen: 'step_video_generation', audio: 'step_audio',
+    subtitle: 'step_subtitle', concatenate: 'step_concatenation',
+  };
+  const manuscriptStepMap = {
+    split_text: 'step_split', scene_prompts: 'step_scene_prompts',
+    video_gen: 'step_video_generation', audio: 'step_audio',
+    subtitle: 'step_subtitle', concatenate: 'step_concatenation',
+  };
+  const anchorStepMap = {
+    generate_anchor: 'step_generate_anchor', generate_clip: 'step_generate_clip',
+    audio: 'step_audio', subtitle: 'step_subtitle', composite: 'step_composite',
+  };
+
+  const stepsHtml = steps.map(s => {
+    let stateField = null;
+    if (taskType === 'creative') stateField = creativeStepMap[s.key];
+    else if (taskType === 'manuscript') stateField = manuscriptStepMap[s.key];
+    else if (taskType === 'anchor') stateField = anchorStepMap[s.key];
+    const isDone = stateField ? state[stateField] === 'completed' : (s.key === 'init' || s.key === 'submit');
+    const icon = isDone ? '✓' : '○';
+    const iconClass = isDone ? 'bg-green-900 text-green-300' : 'bg-gray-800 text-xs';
+    const labelClass = isDone ? 'text-green-400' : 'text-gray-500';
+    return `<div class="step-item flex items-center gap-3 text-sm" data-step="${s.key}">
+      <span class="step-icon w-5 h-5 flex items-center justify-center rounded-full ${iconClass} text-xs">${icon}</span>
+      <span class="step-label ${labelClass}">${t(s.labelKey)}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('steps-container').innerHTML = stepsHtml;
+  document.getElementById('progress-bar').style.width = '100%';
+  document.getElementById('progress-pct').textContent = '100%';
+
+  const typeLabel = { simple: t('typeSimple'), creative: t('typeCreative'), manuscript: t('typeManuscript'), anchor: t('typeAnchor'), image: t('typeImage') };
+  let extraInfo = '';
+  if (taskType === 'creative') {
+    extraInfo = `<p class="text-gray-500">${t('idea_')}: ${escapeHtml((state.idea || '').substring(0, 100))}</p>
+      <p class="text-gray-500">${t('sceneCount')}: ${state.scene_count || 0}</p>`;
+  } else if (taskType === 'manuscript') {
+    extraInfo = `<p class="text-gray-500">${t('paragraphCount')}: ${(state.paragraphs || []).length}</p>`;
+  } else if (taskType === 'anchor') {
+    extraInfo = `<p class="text-gray-500">Script: ${escapeHtml((state.script_text || '').substring(0, 100))}</p>`;
+  } else {
+    extraInfo = `<p class="text-gray-500">Prompt: ${escapeHtml((state.prompt || '').substring(0, 100))}</p>`;
+  }
+
+  document.getElementById('progress-message').innerHTML = `
+    <div class="space-y-2">
+      <p class="text-green-400 font-medium">${t('taskComplete')}</p>
+      <p class="text-gray-500">${t('taskId')}: ${escapeHtml(taskId)} · ${escapeHtml(typeLabel[taskType] || taskType)}</p>
+      <p class="text-gray-500">${t('dir')}: <code class="text-xs bg-gray-800 px-1 py-0.5 rounded font-mono">${escapeHtml(state.dir_name || taskId)}</code></p>
+      ${extraInfo}
+      ${state.final_video_file ? `<p class="text-gray-500">${t('artifact')}: <code class="text-xs bg-gray-800 px-1 py-0.5 rounded">${escapeHtml(state.final_video_file)}</code></p>` : ''}
+    </div>`;
+
+  if (state.final_video_file) {
+    document.getElementById('result-area').classList.remove('hidden');
+    document.getElementById('result-video').src = '/api/video/' + taskId;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// API Key
+// ═══════════════════════════════════════════════════
+
+function setApiKeyConfiguredUI(source, canClear, keyCount) {
+  const input = document.getElementById('apikey-input');
+  const saveBtn = document.getElementById('apikey-save');
+  const clearBtn = document.getElementById('apikey-clear');
+  const statusEl = document.getElementById('apikey-status');
+
+  input.value = '';
+  input.disabled = true;
+  input.classList.add('opacity-50', 'cursor-not-allowed');
+
+  saveBtn.disabled = true;
+  saveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+  if (source === 'env' || source === 'dotenv') {
+    statusEl.textContent = t('apiKeyFromEnv');
+  } else {
+    statusEl.textContent = (keyCount || 1) + ' Keys';
+  }
+  statusEl.className = 'text-xs px-2 py-1 rounded-full bg-green-900 text-green-300';
+
+  clearBtn.classList.remove('hidden');
+  clearBtn.dataset.source = source;
+}
+
+function resetApiKeyUI() {
+  const input = document.getElementById('apikey-input');
+  const saveBtn = document.getElementById('apikey-save');
+  const clearBtn = document.getElementById('apikey-clear');
+  const statusEl = document.getElementById('apikey-status');
+
+  input.value = '';
+  input.disabled = false;
+  input.classList.remove('opacity-50', 'cursor-not-allowed');
+
+  saveBtn.disabled = false;
+  saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+  statusEl.textContent = t('apiKeyNotConfigured');
+  statusEl.className = 'text-xs px-2 py-1 rounded-full bg-gray-800 text-gray-400';
+
+  clearBtn.classList.add('hidden');
+}
+
+document.getElementById('apikey-save').onclick = async () => {
+  const keys = document.getElementById('apikey-input').value.trim();
+  if (!keys) return alert(t('enterApiKey'));
+  const form = new FormData();
+  form.append('api_keys', keys);
+  const r = await fetch('/api/config', { method: 'POST', body: form });
+  if (r.ok) {
+    const d = await r.json();
+    setApiKeyConfiguredUI('config', false, d.count);
+  }
+};
+
+document.getElementById('apikey-clear').onclick = async () => {
+  if (document.getElementById('apikey-clear').dataset.source === 'env') {
+    alert(t('clearEnvHint'));
+    return;
+  }
+  if (!confirm(t('clearConfirm'))) return;
+  try {
+    const r = await fetch('/api/config', { method: 'DELETE' });
+    if (r.ok) {
+      resetApiKeyUI();
+    } else {
+      const d = await r.json();
+      alert(d.detail || 'Failed to clear');
+    }
+  } catch(e) {
+    alert('Network error');
+  }
+};
+
+// ═══════════════════════════════════════════════════
+// 工作目录管理
+// ═══════════════════════════════════════════════════
+
+function renderWorkspaces(workspaces, activePath, source) {
+  const listEl = document.getElementById('workspace-list');
+  const statusEl = document.getElementById('workspace-status');
+  const hintEl = document.getElementById('workspace-regression-hint');
+  const addBtn = document.getElementById('workspace-add');
+  const browseBtn = document.getElementById('workspace-browse');
+  const pathInput = document.getElementById('workspace-path-input');
+  const nameInput = document.getElementById('workspace-name-input');
+  const activeDisplay = document.getElementById('workspace-active-display');
+  const activeNameEl = document.getElementById('workspace-active-name');
+  const activePathEl = document.getElementById('workspace-active-path');
+  const isRegression = source === 'regression';
+
+  const setDisabled = (el, disabled) => {
+    el.disabled = disabled;
+    el.classList.toggle('opacity-50', disabled);
+    el.classList.toggle('cursor-not-allowed', disabled);
+  };
+
+  setDisabled(addBtn, isRegression);
+  setDisabled(browseBtn, isRegression);
+  setDisabled(nameInput, isRegression);
+  hintEl.classList.toggle('hidden', !isRegression);
+
+  if (activePath) {
+    statusEl.dataset.i18n = 'workspaceActive';
+    statusEl.textContent = t('workspaceActive');
+    statusEl.className = 'text-xs px-2 py-1 rounded-full bg-green-900 text-green-300';
+    const activeWs = workspaces.find(ws => ws.path === activePath);
+    activeDisplay.classList.remove('hidden');
+    activeNameEl.textContent = (activeWs && (activeWs.name || activeWs.path)) || activePath;
+    activePathEl.textContent = activePath;
+  } else {
+    statusEl.dataset.i18n = 'workspaceNone';
+    statusEl.textContent = t('workspaceNone');
+    statusEl.className = 'text-xs px-2 py-1 rounded-full bg-gray-800 text-gray-400';
+    activeDisplay.classList.add('hidden');
+  }
+
+  listEl.innerHTML = '';
+  if (isRegression) {
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between glass-input rounded-lg px-4 py-2.5';
+    row.innerHTML = `
+      <div class="flex-1 min-w-0">
+        <p class="text-sm text-gray-100 font-mono truncate">${escapeHtml(activePath)}</p>
+      </div>
+      <span class="text-xs px-2 py-1 rounded-full bg-amber-900 text-amber-300 ml-3" data-i18n="workspaceActiveBadge">${t('workspaceActiveBadge')}</span>`;
+    listEl.appendChild(row);
+    return;
+  }
+
+  workspaces.forEach(ws => {
+    const isActive = ws.path === activePath;
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between glass-input rounded-lg px-4 py-2.5';
+    const info = document.createElement('div');
+    info.className = 'flex-1 min-w-0';
+    info.innerHTML = `
+      <p class="text-sm text-gray-100 truncate">${escapeHtml(ws.name || ws.path)}${ws.is_default ? ' <span class="text-xs text-gray-500">(' + escapeHtml(t('workspaceDefault')) + ')</span>' : ''}</p>
+      <p class="text-xs text-gray-500 font-mono truncate">${escapeHtml(ws.path)}</p>`;
+    row.appendChild(info);
+
+    const btns = document.createElement('div');
+    btns.className = 'flex gap-2 ml-3';
+    if (isActive) {
+      const badge = document.createElement('span');
+      badge.className = 'text-xs px-2 py-1 rounded-full bg-green-900 text-green-300';
+      badge.dataset.i18n = 'workspaceActiveBadge';
+      badge.textContent = t('workspaceActiveBadge');
+      btns.appendChild(badge);
+    } else {
+      const actBtn = document.createElement('button');
+      actBtn.className = 'px-3 py-1 bg-green-600 hover:bg-green-500 rounded-lg text-xs font-medium transition';
+      actBtn.dataset.i18n = 'workspaceActivate';
+      actBtn.textContent = t('workspaceActivate');
+      actBtn.onclick = () => activateWorkspace(ws.path);
+      btns.appendChild(actBtn);
+    }
+    if (!ws.is_default) {
+      const rmBtn = document.createElement('button');
+      rmBtn.className = 'px-3 py-1 bg-red-600/80 hover:bg-red-500 rounded-lg text-xs font-medium transition';
+      rmBtn.dataset.i18n = 'workspaceRemove';
+      rmBtn.textContent = t('workspaceRemove');
+      rmBtn.onclick = () => removeWorkspaceEntry(ws.path);
+      btns.appendChild(rmBtn);
+    }
+    row.appendChild(btns);
+    listEl.appendChild(row);
+  });
+}
+
+async function refreshWorkspaces() {
+  try {
+    const r = await fetch('/api/workspaces');
+    const d = await r.json();
+    const cfgR = await fetch('/api/config');
+    const cfg = await cfgR.json();
+    renderWorkspaces(d.workspaces || [], d.active_workspace || '', cfg.working_dir_source || 'config');
+  } catch(e) {}
+}
+
+async function activateWorkspace(path) {
+  const form = new FormData();
+  form.append('path', path);
+  const r = await fetch('/api/workspaces/active', { method: 'POST', body: form });
+  if (r.ok) {
+    refreshWorkspaces();
+  } else {
+    const d = await r.json();
+    alert(d.detail || 'Failed');
+  }
+}
+
+async function removeWorkspaceEntry(path) {
+  if (!confirm(t('workspaceRemoveConfirm'))) return;
+  const form = new FormData();
+  form.append('path', path);
+  const r = await fetch('/api/workspaces', { method: 'DELETE', body: form });
+  if (r.ok) {
+    refreshWorkspaces();
+  } else {
+    const d = await r.json();
+    alert(d.detail || 'Failed');
+  }
+}
+
+document.getElementById('workspace-browse').onclick = async () => {
+  const browseBtn = document.getElementById('workspace-browse');
+  browseBtn.disabled = true;
+  browseBtn.textContent = '...';
+  try {
+    const r = await fetch('/api/workspaces/pick-directory');
+    const d = await r.json();
+    if (d.ok && d.path) {
+      document.getElementById('workspace-path-input').value = d.path;
+    }
+  } catch(e) {
+    alert('Network error');
+  } finally {
+    browseBtn.disabled = false;
+    browseBtn.textContent = t('workspaceBrowse');
+  }
+};
+
+document.getElementById('workspace-add').onclick = async () => {
+  const path = document.getElementById('workspace-path-input').value.trim();
+  const name = document.getElementById('workspace-name-input').value.trim();
+  if (!path) return;
+  const form = new FormData();
+  form.append('path', path);
+  form.append('name', name);
+  const r = await fetch('/api/workspaces', { method: 'POST', body: form });
+  if (r.ok) {
+    document.getElementById('workspace-path-input').value = '';
+    document.getElementById('workspace-name-input').value = '';
+    refreshWorkspaces();
+  } else {
+    const d = await r.json();
+    alert(d.detail || 'Failed');
+  }
+};
+</script>
+
+</body>
+</html>
