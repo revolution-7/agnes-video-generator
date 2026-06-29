@@ -10,9 +10,14 @@
 ## 快速开始
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/agnes-video-generator.git
+git clone https://github.com/revolution-7/agnes-video-generator.git
 cd agnes-video-generator
+
+# macOS / Linux
 ./start.sh
+
+# Windows
+start.bat
 ```
 
 从 [Agnes AI](https://platform.agnes-ai.com) 获取免费 API Key：
